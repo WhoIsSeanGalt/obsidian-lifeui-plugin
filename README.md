@@ -1,241 +1,202 @@
-# Obsidian Sample Plugin Plus
+# LifeUI
 
-This is a sample plugin for [Obsidian](https://obsidian.md) with AI-assisted development tools and best practices.
+**LifeUI** is an Obsidian plugin that replaces Dataview, QuickAdd, Kanban, Templater, and MetaEdit with a single native plugin for a full OKR workflow — no external plugin dependencies.
 
-This project uses TypeScript to provide type checking and documentation. The repo depends on the latest plugin API (obsidian.d.ts) in TypeScript Definition format, which contains TSDoc comments describing what it does.
+---
 
-This sample plugin demonstrates some of the basic functionality the plugin API can do:
-- Adds a ribbon icon, which shows a Notice when clicked.
-- Adds a command "Open modal (simple)" which opens a Modal.
-- Adds a plugin setting tab to the settings page.
+## What It Does
 
-## What Makes This Plus Version Different?
+LifeUI renders interactive UI components as native Obsidian codeblocks. Drop a codeblock into any note and the plugin handles the rest:
 
-This template includes additional tools and documentation to improve your development experience:
+- **`lifeui-kanban`** — Interactive kanban board scoped to the host note's place in the OKR hierarchy. Drag cards to update their `status` or `parent` property live.
+- **`lifeui-progress`** — Live progress bar that reads the host note's properties and backlinked notes to compute completion. No Dataview required.
+- **Creation commands** — Command palette wizards (`LifeUI: Create area`, `LifeUI: Create objective`, etc.) generate properly structured notes with all required properties and codeblocks injected.
 
-### AI-Assisted Development System  
-  
-This template uses the OpenSkills system with skills available via npm package.  
-  
-**Setup:**  
-```bash  
-# 1. Install dependencies (includes obsidian-dev-skills)
-pnpm install
+---
 
-# 2. Initialize localized skill set (.agent/skills/)
-pnpm obsidian-dev-skills
+## OKR Hierarchy
 
-# 3. Set up reference materials (symlinks to core Obsidian repos)
-.\scripts\setup-ref-links.bat  # Windows  
-# or  [header-9](#header-9)
-bash scripts/setup-ref-links.sh  # macOS/Linux
+```
+Area  →  Objective  →  Key Result  →  Project  →  Tasks
 ```
 
-**What's included:**
-- **`AGENTS.md`** - OpenSkills entry point for AI agent guidance
-- **`.agent/skills/` folder** - Symlinks to centralized skills repository
-- **Plugin development skills** - TypeScript, API patterns, lifecycle management
-- **Operations skills** - Build, release, and maintenance workflows
-- **Technical references** - API docs, manifest rules, file formats
-- **Project-specific skills** - Your custom patterns and conventions
+Each note type is identified by an `object` property in its YAML frontmatter.
 
-**Benefits:**
-- Single source of truth for development knowledge
-- Automatic updates when skills are improved
-- Consistent guidance across all your projects
-- Specialized knowledge for plugin vs theme development
-- Helps AI assistants understand your project structure and coding conventions
-- Provides quick reference guides and common task examples
+| Note type   | `object` value | Purpose                              |
+|-------------|----------------|--------------------------------------|
+| Goals       | `goals`        | Top-level dashboard; kanban of Areas |
+| Area        | `area`         | Life or work domain                  |
+| Objective   | `objective`    | Outcome to achieve within an Area    |
+| Key Result  | `key-result`   | Measurable milestone for an Objective|
+| Project     | `project`      | Discrete body of work for a KR       |
 
-### Reference Materials System (`.ref` folder)
+---
 
-- **Symlinks to Obsidian repositories** - Easy access to API docs, sample code, and examples
-- **Centralized storage** - All projects share the same reference repos (no duplication)
-- **6 core Obsidian projects** - API definitions, documentation, sample plugins, ESLint rules
-- **Project-specific references** - Add your own plugin/theme references as needed
+## Note Structure
 
-### ESLint 9 with Obsidian Rules
+All notes use standard Obsidian YAML frontmatter. The minimum required property for the plugin to render correctly is `object`.
 
-- **Exact parity with Review Bot** - Uses the same `obsidianmd.configs.recommended` configuration
-- **Automatic migration** - Upgrades from ESLint 8 to ESLint 9 automatically
-- **Smart detection** - Handles `main.ts` in root or `src/` folder automatically
-- **Catches common issues** - Command naming, style manipulation, deprecated APIs, and more
+### Example: Objective
 
-**See also:** [obsidian-sample-theme-plus](https://github.com/davidvkimball/obsidian-sample-theme-plus) - The companion theme template with similar enhancements.
+```yaml
+---
+alias: Improve Cardio
+object: objective
+reason: Build sustainable fitness habits
+status: activated
+timespan: 2026-Q3
+created: 2026-07-03
+due: 2026-09-30
+scheduled: ""
+start: ""
+done: ""
+cancelled: ""
+parent: "[[Health & Fitness]]"
+---
+```
 
-## Recommended Tools and Plugins for Plugin Development
+### Example: Key Result
 
-These tools can significantly improve your plugin development workflow:
+```yaml
+---
+alias: Run 50km in July
+object: key-result
+status: activated
+timespan: 2026-07
+tracking: auto
+progress: ""
+target: ""
+created: 2026-07-03
+due: 2026-07-31
+parent: "[[2026-07-03 Improve Cardio]]"
+---
+```
 
-### Hot Reload Plugins
+### Example: Project
 
-**[Hot Reload](https://github.com/pjeby/hot-reload)** - Automatically reload your plugin when code changes. Dramatically speeds up development by eliminating manual reloads.
+```yaml
+---
+alias: Running Plan Q3 2026
+object: project
+subtitle: Periodic overload plan for maximizing weekly distance
+status: unprocessed
+timespan: 2026-Q3
+created: 2026-07-03
+parent: "[[2026-07-03 Run 50km in July]]"
+---
+```
 
-**[Hot Reload Mobile](https://github.com/shabegom/obsidian-hot-reload-mobile)** - Mobile-compatible version of Hot Reload for testing on mobile devices.
+---
 
-## Improve Code Quality with ESLint
+## Key Properties
 
-[ESLint](https://eslint.org/) is a tool that analyzes your code to quickly find problems. You can run ESLint against your plugin to find common bugs and ways to improve your code.
+| Property   | Notes                                                                                           |
+|------------|-------------------------------------------------------------------------------------------------|
+| `object`   | Required. Values: `goals`, `area`, `objective`, `key-result`, `project`                        |
+| `alias`    | Plain display name (used on kanban cards). For date-prefixed files, stores name without prefix. |
+| `parent`   | Wikilink to parent note's **full basename** (including date prefix if present).                |
+| `status`   | `unprocessed` · `prepared` · `blocked` · `activated` · `completed` · `discarded`              |
+| `tracking` | Key Results only: `auto` (task rollup) or `manual` (`progress`/`target` properties)            |
+| `created`  | Set automatically by creation commands (today's date, `YYYY-MM-DD`)                            |
 
-- This project already has ESLint preconfigured, you can invoke a check by running `pnpm lint`
-- Together with a custom ESLint [plugin](https://github.com/obsidianmd/eslint-plugin-obsidian) for Obsidian specific code guidelines
+Date fields (`due`, `scheduled`, `start`, `done`, `cancelled`) are Obsidian Tasks-compatible and optional.
+
+---
+
+## Filename Convention
+
+Objective, Key Result, and Project notes are created with a `YYYY-MM-DD ` prefix (e.g. `2026-07-03 Improve Cardio.md`) so the file panel sorts chronologically. Area and Goals notes use plain names. The `alias` property stores the plain name for clean display on kanban cards and in wikilinks.
+
+---
+
+## Installation
+
+> LifeUI is not yet published to the Obsidian community plugin list. For now, install manually:
+
+1. Download `main.js`, `manifest.json`, and `styles.css` from the latest release.
+2. Copy them to `<your vault>/.obsidian/plugins/lifeui/`.
+3. Enable **LifeUI** in Obsidian → Settings → Community Plugins.
+
+---
 
 ## Quick Start
 
-### For New Plugins (Using This as a Template)
+1. Run **LifeUI: Create goals** from the command palette to generate your Goals dashboard note.
+2. Open the Goals note — a kanban board renders automatically.
+3. Run **LifeUI: Create area** to add your first Area. It appears as a column on the Goals board.
+4. Run **LifeUI: Create objective**, fill in a name, and assign it to your Area. It appears as a card.
+5. Continue down the hierarchy with **Create key result** and **Create project**.
+6. Add `lifeui-progress` codeblocks to any Objective or Key Result note to track progress live.
 
-1. **Use this template** - Click "Use this template" on GitHub or clone this repo
-2. **Install dependencies**: `pnpm install`
-3. **Initialize skills**: `pnpm obsidian-dev-skills`
-4. **Optional: Setup reference materials** (recommended):
-   - **Windows**: `scripts\setup-ref-links.bat`
-   - **macOS/Linux**: `./scripts/setup-ref-links.sh`
-4. **Optional: Setup ESLint** (recommended):
-   ```bash
-   node scripts/setup-eslint.mjs
-   pnpm install
-   pnpm lint
-   ```
-5. **Start developing**: `pnpm dev`
+---
 
-### For Existing Plugins (Upgrading to This System)
+## Migrating from chhoumann's Goal/Project System
 
-You can add these enhancements to your existing plugin:
+LifeUI is designed to replace the QuickAdd + Dataview + MetaEdit workflow demonstrated in [chhoumann's demo vault](https://github.com/chhoumann/quickadd). The core concepts map directly, but there are **three schema differences** you need to update in existing notes:
 
-1. **Copy these folders/files to your plugin**:
-   - `AGENTS.md` → Your plugin root
-   - `.agents/` folder → Your plugin root
-   - `scripts/` folder → Your plugin root
+### 1. `object` property instead of `tags`
 
-2. **Initialize skills**: 
-   - Run `pnpm obsidian-dev-skills` to seed the `.agent/skills/` folder and automatically generate `AGENTS.md`.
+chhoumann's system uses `tags: goal` / `tags: project` to identify note types. LifeUI uses a dedicated `object` property instead — this avoids conflicts if you keep both systems running simultaneously.
 
-3. **Setup reference materials**:
-   - **Windows**: `scripts\setup-ref-links.bat`
-   - **macOS/Linux**: `./scripts/setup-ref-links.sh`
-   - This creates symlinks to Obsidian reference repos in `.ref/` folder
+**What to change:**
 
-3. **Setup ESLint** (recommended):
-   ```bash
-   node scripts/setup-eslint.mjs
-   pnpm install
-   pnpm lint
-   ```
-   
-   **What the setup script does automatically:**
-   - Updates `package.json` with ESLint 9 dependencies and lint scripts
-   - Creates/updates `eslint.config.mjs` (ESLint 9 flat config)
-   - Updates `esbuild.config.mjs` (fixes builtinModules import, adds entry point detection, ensures output to root)
-   - Creates `scripts/lint-wrapper.mjs` (adds helpful success messages)
-   - Removes legacy `.eslintrc` files if present
-   
-   **Note:** The script will update your existing `esbuild.config.mjs` and `eslint.config.mjs` files, but it preserves your custom configuration where possible. Review the changes after running the script.
-   
-   **Important:** Don't copy `package.json` from this template - it contains template-specific values. The setup script will update your existing `package.json` with only the necessary ESLint dependencies and scripts.
+```yaml
+# chhoumann (old)
+tags: goal
 
-## First Time Developing Plugins?
-
-- Check if [someone already developed a plugin for what you want](https://obsidian.md/plugins)!
-- Make a copy of this repo as a template with the "Use this template" button
-- Clone your repo to a local development folder
-- Install NodeJS (v16+), then run `pnpm install`
-- Run `pnpm dev` to compile your plugin (builds to `main.js` in root)
-- For releases, run `pnpm build` which creates `main.js` in root
-- Reload Obsidian to load the new version of your plugin
-- Enable plugin in settings window
-
-## How to Use
-
-### Basic Development
-
-- Clone this repo
-- Make sure your NodeJS is at least v16 (`node --version`)
-- `pnpm install` to install dependencies (or `npm install` - it will automatically proxy to pnpm)
-- **Development**: `pnpm dev` - Builds to `main.js` in root with watch mode
-- **Production**: `pnpm build` - Builds to `main.js` in root (one-time build)
-
-**Note**: This project uses pnpm, but `npm install`, `npm run build`, `npm run dev`, and `npm run lint` will also work for backwards compatibility. The `npm install` command automatically proxies to `pnpm install` via a preinstall hook.
-
-### Using the AI System
-
-- **Bootstrapping with AI**: Before providing instructions to your AI agent, visit the `prompts/` folder. Copy the `starter-prompt.md`, fill in your project details, and provide it to your agent to perfectly initialize the development environment.
-- **Initialize Skills**: Run `pnpm obsidian-dev-skills` to populate or update the `.agent/skills/` folder with the latest localized knowledge and automatically update `AGENTS.md`.
-- Read `AGENTS.md` for project-specific instructions
-- Use `npx openskills read <skill-name>` to load specialized knowledge
-- Check `.agent/skills/*/references/` for deep technical guides
-
-### Using ESLint
-
-- **Check for issues**: `pnpm lint` (shows helpful success message when passing)
-- **Auto-fix issues**: `pnpm lint:fix`
-
-The lint commands use `scripts/lint-wrapper.mjs` which adds helpful success messages. This file is automatically created/updated when you run `node scripts/setup-eslint.mjs`.
-
-## Releasing New Releases
-
-- Update your `manifest.json` with your new version number and minimum Obsidian version
-- Update your `versions.json` file with `"new-plugin-version": "minimum-obsidian-version"`
-- **Build for production**: Run `pnpm build`
-  - Creates `main.js` in the root directory (compiled from TypeScript)
-- Create new GitHub release using your new version number as the "Tag version" (no `v` prefix)
-- **Upload these files** to the release:
-  - `main.js` (from root)
-  - `manifest.json` (from root)
-  - `styles.css` (from root, if present)
-- Publish the release
-
-> **Tip:** You can simplify the version bump process by running `pnpm version patch`, `pnpm version minor` or `pnpm version major` after updating `minAppVersion` manually in `manifest.json`.
-
-
-## Adding Your Plugin to the Community Plugin List
-
-- Check the [plugin guidelines](https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines)
-- Publish an initial version
-- Make sure you have a `README.md` file in the root of your repo
-- Make a pull request at https://github.com/obsidianmd/obsidian-releases to add your plugin
-
-## Manually Installing the Plugin
-
-- Copy over `main.js`, `manifest.json`, and `styles.css` (if present) from the root directory to your vault `VaultFolder/.obsidian/plugins/your-plugin-id/`
-
-## Funding URL
-
-You can include funding URLs in your `manifest.json` file:
-
-```json
-{
-    "fundingUrl": "https://buymeacoffee.com"
-}
+# LifeUI (new)
+object: objective
 ```
 
-Or for multiple URLs:
+> If you want chhoumann's Dataview queries (which filter on `#goal` and `#project`) to keep working, you can add both: keep `tags: goal` and also add `object: objective`.
 
-```json
-{
-    "fundingUrl": {
-        "Buy Me a Coffee": "https://buymeacoffee.com",
-        "GitHub Sponsor": "https://github.com/sponsors"
-    }
-}
+### 2. `parent` YAML property instead of `Goal::` inline field
+
+chhoumann's projects link to their parent goal using an inline Dataview field written by a QuickAdd JS macro:
+
+```
+Goal:: [[2022-02-11 - Run 1000 km in 2022|Run 1000 km in 2022]]
 ```
 
-## Troubleshooting
+LifeUI uses a plain YAML `parent` property instead:
 
-### Upgrade Issues
+```yaml
+parent: "[[2022-02-11 - Run 1000 km in 2022]]"
+```
 
-If you're upgrading an existing plugin and encounter issues:
+**What to change:** Move the `Goal::` inline field value into a `parent:` YAML property. The LifeUI kanban board and progress codeblocks use `parent` for all hierarchy queries. The `Goal::` inline field can remain for Dataview compatibility — LifeUI ignores it.
 
-1. **ESLint errors after setup**: Run `pnpm install` to ensure all dependencies are installed
-2. **Build errors**: Check that `esbuild.config.mjs` was updated correctly (the setup script should handle this automatically)
-3. **Entry point not found**: The setup script adds entry point detection - verify `esbuild.config.mjs` has the detection logic for both `src/main.ts` and `main.ts`
-4. **Package.json conflicts**: Don't copy `package.json` from the template - the setup script updates your existing one with only the necessary additions
+### 3. Hierarchy root: `parent` links to Area, not directly to Goals dashboard
 
-### Common Issues
+In chhoumann's system, projects link directly to goal notes and there is no intermediate "Area" layer above goals. LifeUI adds an **Area** layer at the top:
 
-- **`.ref` folder is empty**: Run the setup script (`scripts\setup-ref-links.bat` or `.sh`)
-- **Linting fails**: Make sure you ran `pnpm install` after running the ESLint setup script
-- **Build fails**: Check that `esbuild.config.mjs` exists and has the correct entry point detection
+```
+chhoumann:  Goal  →  Project
+LifeUI:     Area  →  Objective  →  Key Result  →  Project
+```
 
-## API Documentation
+Your existing chhoumann **goal notes** map most naturally to LifeUI **Objectives** (add `object: objective` and a `parent` linking to an Area note). Your existing **project notes** map to LifeUI **Projects** (add `object: project` and update the `parent` to point to a Key Result).
 
-See https://docs.obsidian.md
+### Compatibility summary
+
+| chhoumann field             | LifeUI equivalent                    | Action required                                                       |
+|-----------------------------|--------------------------------------|-----------------------------------------------------------------------|
+| `tags: goal`                | `object: objective`                  | Add `object` property; keep `tags` if Dataview queries must keep working |
+| `tags: project`             | `object: project`                    | Add `object` property                                                 |
+| `Goal:: [[...]]` inline field | `parent: "[[...]]"` YAML property  | Copy value to `parent:` in frontmatter                                |
+| *(no equivalent)*           | `object: area`                       | Create Area notes as the new top layer                                |
+| `Progress:` / `Target:` on goal | `progress` / `target` on Key Result only | Move to KR notes; Objectives now auto-compute from KR `status`  |
+
+---
+
+## Development
+
+```bash
+pnpm install         # install dependencies
+pnpm dev             # watch mode build → main.js
+pnpm build           # production build → main.js
+pnpm lint            # ESLint 9 check
+pnpm lint:fix        # ESLint 9 auto-fix
+```
+
+See `AGENTS.md` for AI-assisted development setup.

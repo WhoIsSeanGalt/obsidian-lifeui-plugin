@@ -6,24 +6,24 @@
 .idea
 
 # npm
-node_modules
+obsidian-lifeui-plugin-master/node_modules
 
 # Don't include the compiled main.js file in the repo.
 # They should be uploaded to GitHub releases instead.
-main.js
+obsidian-lifeui-plugin-master/main.js
 
 # Exclude sourcemaps
-*.map
+obsidian-lifeui-plugin-master/*.map
 
 # obsidian
-data.json
+obsidian-lifeui-plugin-master/data.json
 
 # Exclude macOS Finder (System Explorer) View States
 .DS_Store
 
 # Reference materials
-.ref/
+obsidian-lifeui-plugin-master/.ref/
 
 # Personal sync scripts (not relevant for template users)
-scripts/sync-agents.ps1
-scripts/sync-agents.sh
+obsidian-lifeui-plugin-master/scripts/sync-agents.ps1
+obsidian-lifeui-plugin-master/scripts/sync-agents.sh
