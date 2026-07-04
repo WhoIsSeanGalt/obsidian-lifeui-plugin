@@ -1,7 +1,8 @@
 import esbuild from "esbuild";
 import process from "process";
 import { builtinModules } from 'node:module';
-import { existsSync } from "fs";
+import { existsSync, copyFileSync } from "fs";
+import { join } from "path";
 
 const banner =
 `/*
@@ -25,6 +26,24 @@ if (!hasSrcMain && !hasRootMain) {
 
 // Set entry point based on what exists
 const entryPoint = hasSrcMain ? "src/main.ts" : "main.ts";
+
+// Function to copy files to Sample Vault
+function copyToSampleVault() {
+	const sampleVaultPath = "../Sample Vault/.obsidian/plugins/lifeui";
+	const filesToCopy = ["main.js", "manifest.json", "styles.css"];
+	
+	try {
+		filesToCopy.forEach(file => {
+			if (existsSync(file)) {
+				copyFileSync(file, join(sampleVaultPath, file));
+				console.log(`   ✓ Copied ${file} to Sample Vault`);
+			}
+		});
+		console.log("\n🚀 Files copied to Sample Vault - ready for testing!");
+	} catch (error) {
+		console.warn("\n⚠️  Could not copy files to Sample Vault:", error.message);
+	}
+}
 
 // Always build to root for simplicity
 // Production builds must be reproducible. An inline sourcemap embeds the
@@ -83,6 +102,10 @@ if (isOneTimeBuild) {
 	if (existsSync("styles.css")) {
 		console.log("   - styles.css");
 	}
+	
+	// Copy files to Sample Vault for testing
+	copyToSampleVault();
+	
 	console.log("\n💡 Upload these files to GitHub releases\n");
 	await context.dispose();
 	process.exit(0);

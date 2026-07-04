@@ -46,7 +46,11 @@ export default defineConfig([
       "no-prototype-builtins": "off",
       "@typescript-eslint/no-misused-promises": ["error",{"checksVoidReturn":{"attributes":false,"properties":false,"returns":false,"variables":false}}],
       "no-console": ["error",{"allow":["warn","error","debug"]}],
-      "@typescript-eslint/require-await": "error"
+      "@typescript-eslint/require-await": "error",
+      "obsidianmd/ui/sentence-case": ["error", {
+        "acronyms": ["OKR", "KR", "Q1", "Q2", "Q3", "Q4"],
+        "ignoreRegex": ["\"[^\"]+\"", "'[^']+'", "\\.setPlaceholder\\([^)]+\\)"]
+      }]
     },
   },
   {
