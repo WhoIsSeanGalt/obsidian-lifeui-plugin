@@ -119,6 +119,13 @@ LifeUI resolves `parent` wikilinks using Obsidian's `metadataCache`. If a `paren
 
 If no disambiguating candidate exists, the parent link is treated as broken. Objectives with broken parent links appear in the **Uncategorized** column on the Goals board with a warning notice; Key Results and Projects with broken links do not appear on any parent board.
 
+If a parent note exists outside its expected folder and a duplicate with the same basename exists inside the expected folder, children resolve to the in-folder parent and the out-of-folder parent's board will be empty.
+
+## Edit and Preview Mode
+
+- `lifeui-kanban` boards are fully interactive in **preview mode**. In **edit mode**, the board renders as a read-only preview — cards are visible and clickable, but not draggable.
+- `lifeui-progress` bars render in both **edit and preview modes** because they are read-only.
+
 ## Installation
 
 > LifeUI is not yet published to the Obsidian community plugin list. For now, install manually:
