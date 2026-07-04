@@ -1,11 +1,11 @@
 {
-	"id": "sample-plugin",
-	"name": "Sample Plugin",
+	"id": "lifeui",
+	"name": "LifeUI",
 	"version": "0.0.1",
-	"minAppVersion": "1.11.0",
-	"description": "Demonstrates some of the capabilities of the Obsidian API.",
-	"author": "Obsidian",
-	"authorUrl": "https://obsidian.md",
-	"fundingUrl": "https://obsidian.md/pricing",
+	"minAppVersion": "1.7.0",
+	"description": "Interactive OKR workflow — kanban boards, progress bars, and note creation without external plugins.",
+	"author": "Sean Galt",
+	"authorUrl": "https://github.com/WhoIsSeanGalt",
+	"fundingUrl": "",
 	"isDesktopOnly": false
 }

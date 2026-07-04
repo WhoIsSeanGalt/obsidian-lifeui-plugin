@@ -1,5 +1,5 @@
 #!/bin/bash
-# Setup script to create symlinks to the 6 core Obsidian projects
+# Setup script to create symlinks to core and project-specific Obsidian references
 # Run this from anywhere: ./scripts/setup-ref-links.sh
 
 # Change to project root (parent of scripts folder)
@@ -10,11 +10,11 @@ if ! cd "$PROJECT_ROOT"; then
     exit 1
 fi
 
-echo "Setting up symlinks to core Obsidian projects..."
+echo "Setting up symlinks to Obsidian references..."
 
-# Central .ref location (one level up from project)
-CENTRAL_REF_ROOT="../.ref"
-CENTRAL_REF="../.ref/obsidian-dev"
+# Central .ref location (four levels up from project)
+CENTRAL_REF_ROOT="../../../../.ref"
+CENTRAL_REF="../../../../.ref/obsidian-dev"
 
 # Create central .ref root if it doesn't exist
 if [ ! -d "$CENTRAL_REF_ROOT" ]; then
@@ -39,78 +39,83 @@ if ! command -v git &> /dev/null; then
     exit 1
 fi
 
-# Clone the 6 core repos if they don't exist, or pull latest if they do
-if [ ! -d "$CENTRAL_REF/obsidian-api" ]; then
-    echo "Cloning obsidian-api..."
-    if ! (cd "$CENTRAL_REF" && git clone https://github.com/obsidianmd/obsidian-api.git obsidian-api); then
-        echo "ERROR: Failed to clone obsidian-api"
-        echo "Check your internet connection and try again"
-        exit 1
+# Function: Clone or update a single repo
+clone_or_update() {
+    local repo_name="$1"
+    local repo_url="$2"
+    local target_dir="$3"
+    
+    if [ ! -d "$target_dir/$repo_name" ]; then
+        echo "Cloning $repo_name..."
+        if ! (cd "$target_dir" && git clone "$repo_url" "$repo_name"); then
+            echo "ERROR: Failed to clone $repo_name"
+            echo "Check your internet connection and try again"
+            exit 1
+        fi
+    else
+        echo "Updating $repo_name..."
+        (cd "$target_dir/$repo_name" && git pull) || echo "WARNING: Failed to update $repo_name (continuing anyway)"
     fi
-else
-    echo "Updating obsidian-api..."
-    (cd "$CENTRAL_REF/obsidian-api" && git pull) || echo "WARNING: Failed to update obsidian-api (continuing anyway)"
-fi
+}
 
-if [ ! -d "$CENTRAL_REF/obsidian-sample-plugin" ]; then
-    echo "Cloning obsidian-sample-plugin..."
-    if ! (cd "$CENTRAL_REF" && git clone https://github.com/obsidianmd/obsidian-sample-plugin.git obsidian-sample-plugin); then
-        echo "ERROR: Failed to clone obsidian-sample-plugin"
-        echo "Check your internet connection and try again"
-        exit 1
+# Function: Create a symlink
+create_symlink() {
+    local link_path="$1"
+    local target_path="$2"
+    local project_name="$3"
+    
+    # Check if target exists
+    if [ ! -d "$target_path" ]; then
+        echo "WARNING: Target not found: $target_path"
+        echo "  Skipping $project_name"
+        return
     fi
-else
-    echo "Updating obsidian-sample-plugin..."
-    (cd "$CENTRAL_REF/obsidian-sample-plugin" && git pull) || echo "WARNING: Failed to update obsidian-sample-plugin (continuing anyway)"
-fi
+    
+    # Remove existing link if it exists
+    if [ -L "$link_path" ] || [ -d "$link_path" ]; then
+        rm -rf "$link_path"
+    fi
+    
+    # Create symlink
+    ln -s "$target_path" "$link_path"
+    if [ $? -eq 0 ]; then
+        echo "✓ Created symlink: $link_path -> $target_path"
+    else
+        echo "ERROR: Failed to create symlink for $project_name"
+    fi
+}
 
-if [ ! -d "$CENTRAL_REF/obsidian-developer-docs" ]; then
-    echo "Cloning obsidian-developer-docs..."
-    if ! (cd "$CENTRAL_REF" && git clone https://github.com/obsidianmd/obsidian-developer-docs.git obsidian-developer-docs); then
-        echo "ERROR: Failed to clone obsidian-developer-docs"
-        echo "Check your internet connection and try again"
-        exit 1
-    fi
-else
-    echo "Updating obsidian-developer-docs..."
-    (cd "$CENTRAL_REF/obsidian-developer-docs" && git pull) || echo "WARNING: Failed to update obsidian-developer-docs (continuing anyway)"
-fi
+# Clone/update the 6 core repos
+clone_or_update "obsidian-api" "https://github.com/obsidianmd/obsidian-api.git" "$CENTRAL_REF"
+clone_or_update "obsidian-sample-plugin" "https://github.com/obsidianmd/obsidian-sample-plugin.git" "$CENTRAL_REF"
+clone_or_update "obsidian-developer-docs" "https://github.com/obsidianmd/obsidian-developer-docs.git" "$CENTRAL_REF"
+clone_or_update "obsidian-plugin-docs" "https://github.com/obsidianmd/obsidian-plugin-docs.git" "$CENTRAL_REF"
+clone_or_update "obsidian-sample-theme" "https://github.com/obsidianmd/obsidian-sample-theme.git" "$CENTRAL_REF"
+clone_or_update "eslint-plugin" "https://github.com/obsidianmd/eslint-plugin.git" "$CENTRAL_REF"
 
-if [ ! -d "$CENTRAL_REF/obsidian-plugin-docs" ]; then
-    echo "Cloning obsidian-plugin-docs..."
-    if ! (cd "$CENTRAL_REF" && git clone https://github.com/obsidianmd/obsidian-plugin-docs.git obsidian-plugin-docs); then
-        echo "ERROR: Failed to clone obsidian-plugin-docs"
-        echo "Check your internet connection and try again"
-        exit 1
-    fi
-else
-    echo "Updating obsidian-plugin-docs..."
-    (cd "$CENTRAL_REF/obsidian-plugin-docs" && git pull) || echo "WARNING: Failed to update obsidian-plugin-docs (continuing anyway)"
-fi
+# Project-specific plugins
+declare -A PROJECT_PLUGINS=(
+    ["obsidian-contextual-typography"]="https://github.com/mgmeyers/obsidian-contextual-typography"
+    ["obsidian-dataview"]="https://github.com/blacksmithgu/obsidian-dataview"
+    ["quickadd"]="https://github.com/chhoumann/quickadd"
+    ["obsidian-kanban"]="https://github.com/obsidian-community/obsidian-kanban"
+    ["MetaEdit"]="https://github.com/chhoumann/MetaEdit"
+    ["obsidian-ui-tweaker"]="https://github.com/davidvkimball/obsidian-ui-tweaker"
+    ["obsidian-tasks"]="https://github.com/obsidian-tasks-group/obsidian-tasks"
+)
 
-if [ ! -d "$CENTRAL_REF/obsidian-sample-theme" ]; then
-    echo "Cloning obsidian-sample-theme..."
-    if ! (cd "$CENTRAL_REF" && git clone https://github.com/obsidianmd/obsidian-sample-theme.git obsidian-sample-theme); then
-        echo "ERROR: Failed to clone obsidian-sample-theme"
-        echo "Check your internet connection and try again"
-        exit 1
-    fi
-else
-    echo "Updating obsidian-sample-theme..."
-    (cd "$CENTRAL_REF/obsidian-sample-theme" && git pull) || echo "WARNING: Failed to update obsidian-sample-theme (continuing anyway)"
-fi
+# Project-specific themes
+declare -A PROJECT_THEMES=(
+    ["obsidian-minimal"]="https://github.com/kepano/obsidian-minimal"
+)
 
-if [ ! -d "$CENTRAL_REF/eslint-plugin" ]; then
-    echo "Cloning eslint-plugin..."
-    if ! (cd "$CENTRAL_REF" && git clone https://github.com/obsidianmd/eslint-plugin.git eslint-plugin); then
-        echo "ERROR: Failed to clone eslint-plugin"
-        echo "Check your internet connection and try again"
-        exit 1
-    fi
-else
-    echo "Updating eslint-plugin..."
-    (cd "$CENTRAL_REF/eslint-plugin" && git pull) || echo "WARNING: Failed to update eslint-plugin (continuing anyway)"
-fi
+for plugin in "${!PROJECT_PLUGINS[@]}"; do
+    clone_or_update "$plugin" "${PROJECT_PLUGINS[$plugin]}" "$CENTRAL_REF/plugins"
+done
+
+for theme in "${!PROJECT_THEMES[@]}"; do
+    clone_or_update "$theme" "${PROJECT_THEMES[$theme]}" "$CENTRAL_REF/themes"
+done
 
 # Ensure project .ref directory exists
 mkdir -p .ref
@@ -127,28 +132,19 @@ CORE_PROJECTS=(
 
 # Create symlinks for each core project
 for project in "${CORE_PROJECTS[@]}"; do
-    link_path=".ref/$project"
-    target_path="$CENTRAL_REF/$project"
-    
-    # Check if target exists
-    if [ ! -d "$target_path" ]; then
-        echo "WARNING: Target not found: $target_path"
-        echo "  Skipping $project"
-        continue
-    fi
-    
-    # Remove existing link if it exists
-    if [ -L "$link_path" ] || [ -d "$link_path" ]; then
-        rm -rf "$link_path"
-    fi
-    
-    # Create symlink
-    ln -s "$target_path" "$link_path"
-    if [ $? -eq 0 ]; then
-        echo "✓ Created symlink: $link_path -> $target_path"
-    else
-        echo "ERROR: Failed to create symlink for $project"
-    fi
+    create_symlink ".ref/$project" "$CENTRAL_REF/$project" "$project"
+done
+
+# Create symlinks for each project-specific plugin
+mkdir -p .ref/plugins
+for plugin in "${!PROJECT_PLUGINS[@]}"; do
+    create_symlink ".ref/plugins/$plugin" "$CENTRAL_REF/plugins/$plugin" "$plugin"
+done
+
+# Create symlinks for each project-specific theme
+mkdir -p .ref/themes
+for theme in "${!PROJECT_THEMES[@]}"; do
+    create_symlink ".ref/themes/$theme" "$CENTRAL_REF/themes/$theme" "$theme"
 done
 
 echo ""
@@ -157,16 +153,43 @@ echo ""
 echo "Verifying symlinks..."
 
 # Verify core project symlinks
+echo "Core projects:"
 for project in "${CORE_PROJECTS[@]}"; do
     link_path=".ref/$project"
     if [ -L "$link_path" ]; then
-        echo "✓ $project : Symlink"
+        echo "  ✓ $project : Symlink"
     elif [ -d "$link_path" ]; then
-        echo "✗ $project : Regular directory (not a symlink)"
+        echo "  ✗ $project : Regular directory (not a symlink)"
     else
-        echo "✗ $project : Missing"
+        echo "  ✗ $project : Missing"
     fi
 done
 
+# Verify project-specific symlinks
+echo ""
+echo "Project-specific plugins:"
+for plugin in "${!PROJECT_PLUGINS[@]}"; do
+    link_path=".ref/plugins/$plugin"
+    if [ -L "$link_path" ]; then
+        echo "  ✓ $plugin : Symlink"
+    elif [ -d "$link_path" ]; then
+        echo "  ✗ $plugin : Regular directory (not a symlink)"
+    else
+        echo "  ✗ $plugin : Missing"
+    fi
+done
+
+echo ""
+echo "Project-specific themes:"
+for theme in "${!PROJECT_THEMES[@]}"; do
+    link_path=".ref/themes/$theme"
+    if [ -L "$link_path" ]; then
+        echo "  ✓ $theme : Symlink"
+    elif [ -d "$link_path" ]; then
+        echo "  ✗ $theme : Regular directory (not a symlink)"
+    else
+        echo "  ✗ $theme : Missing"
+    fi
+done
 
 

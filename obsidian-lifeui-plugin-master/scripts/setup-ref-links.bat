@@ -1,11 +1,11 @@
 @echo off
-REM Setup script to create symlinks to the 6 core Obsidian projects
+REM Setup script to create symlinks to core and project-specific Obsidian references
 REM Run this from anywhere: scripts\setup-ref-links.bat
 
 REM Change to project root (parent of scripts folder)
 cd /d "%~dp0\.."
 
-echo Setting up symlinks to core Obsidian projects...
+echo Setting up symlinks to Obsidian references...
 
 REM Central .ref location (four levels up from project)
 set "CENTRAL_REF_ROOT=..\..\..\..\.ref"
@@ -29,188 +29,122 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
-REM Clone the 6 core repos if they don't exist, or pull latest if they do
-if not exist "%CENTRAL_REF%\obsidian-api" (
-    echo Cloning obsidian-api...
-    cd "%CENTRAL_REF%"
-    git clone https://github.com/obsidianmd/obsidian-api.git obsidian-api
-    if %errorlevel% neq 0 (
-        echo ERROR: Failed to clone obsidian-api
-        echo Check your internet connection and try again
-        cd "%~dp0\.."
-        exit /b 1
-    )
-    cd "%~dp0\.."
-) else (
-    echo Updating obsidian-api...
-    cd "%CENTRAL_REF%\obsidian-api"
-    git pull
-    if %errorlevel% neq 0 (
-        echo WARNING: Failed to update obsidian-api (continuing anyway)
-    )
-    cd "%~dp0\.."
+REM Clone/update the 6 core repos
+call :CloneOrUpdate obsidian-api https://github.com/obsidianmd/obsidian-api.git "%CENTRAL_REF%"
+call :CloneOrUpdate obsidian-sample-plugin https://github.com/obsidianmd/obsidian-sample-plugin.git "%CENTRAL_REF%"
+call :CloneOrUpdate obsidian-developer-docs https://github.com/obsidianmd/obsidian-developer-docs.git "%CENTRAL_REF%"
+call :CloneOrUpdate obsidian-plugin-docs https://github.com/obsidianmd/obsidian-plugin-docs.git "%CENTRAL_REF%"
+call :CloneOrUpdate obsidian-sample-theme https://github.com/obsidianmd/obsidian-sample-theme.git "%CENTRAL_REF%"
+call :CloneOrUpdate eslint-plugin https://github.com/obsidianmd/eslint-plugin.git "%CENTRAL_REF%"
+
+REM Project-specific plugins
+for /f "tokens=1,2 delims=|" %%a in ("
+obsidian-contextual-typography|https://github.com/mgmeyers/obsidian-contextual-typography
+obsidian-dataview|https://github.com/blacksmithgu/obsidian-dataview
+quickadd|https://github.com/chhoumann/quickadd
+obsidian-kanban|https://github.com/obsidian-community/obsidian-kanban
+MetaEdit|https://github.com/chhoumann/MetaEdit
+obsidian-ui-tweaker|https://github.com/davidvkimball/obsidian-ui-tweaker
+obsidian-tasks|https://github.com/obsidian-tasks-group/obsidian-tasks
+") do (
+    call :CloneOrUpdate "%%a" "%%b" "%CENTRAL_REF%\plugins"
 )
 
-if not exist "%CENTRAL_REF%\obsidian-sample-plugin" (
-    echo Cloning obsidian-sample-plugin...
-    cd "%CENTRAL_REF%"
-    git clone https://github.com/obsidianmd/obsidian-sample-plugin.git obsidian-sample-plugin
-    if %errorlevel% neq 0 (
-        echo ERROR: Failed to clone obsidian-sample-plugin
-        echo Check your internet connection and try again
-        cd "%~dp0\.."
-        exit /b 1
-    )
-    cd "%~dp0\.."
-) else (
-    echo Updating obsidian-sample-plugin...
-    cd "%CENTRAL_REF%\obsidian-sample-plugin"
-    git pull
-    if %errorlevel% neq 0 (
-        echo WARNING: Failed to update obsidian-sample-plugin (continuing anyway)
-    )
-    cd "%~dp0\.."
-)
-
-if not exist "%CENTRAL_REF%\obsidian-developer-docs" (
-    echo Cloning obsidian-developer-docs...
-    cd "%CENTRAL_REF%"
-    git clone https://github.com/obsidianmd/obsidian-developer-docs.git obsidian-developer-docs
-    if %errorlevel% neq 0 (
-        echo ERROR: Failed to clone obsidian-developer-docs
-        echo Check your internet connection and try again
-        cd "%~dp0\.."
-        exit /b 1
-    )
-    cd "%~dp0\.."
-) else (
-    echo Updating obsidian-developer-docs...
-    cd "%CENTRAL_REF%\obsidian-developer-docs"
-    git pull
-    if %errorlevel% neq 0 (
-        echo WARNING: Failed to update obsidian-developer-docs (continuing anyway)
-    )
-    cd "%~dp0\.."
-)
-
-if not exist "%CENTRAL_REF%\obsidian-plugin-docs" (
-    echo Cloning obsidian-plugin-docs...
-    cd "%CENTRAL_REF%"
-    git clone https://github.com/obsidianmd/obsidian-plugin-docs.git obsidian-plugin-docs
-    if %errorlevel% neq 0 (
-        echo ERROR: Failed to clone obsidian-plugin-docs
-        echo Check your internet connection and try again
-        cd "%~dp0\.."
-        exit /b 1
-    )
-    cd "%~dp0\.."
-) else (
-    echo Updating obsidian-plugin-docs...
-    cd "%CENTRAL_REF%\obsidian-plugin-docs"
-    git pull
-    if %errorlevel% neq 0 (
-        echo WARNING: Failed to update obsidian-plugin-docs (continuing anyway)
-    )
-    cd "%~dp0\.."
-)
-
-if not exist "%CENTRAL_REF%\obsidian-sample-theme" (
-    echo Cloning obsidian-sample-theme...
-    cd "%CENTRAL_REF%"
-    git clone https://github.com/obsidianmd/obsidian-sample-theme.git obsidian-sample-theme
-    if %errorlevel% neq 0 (
-        echo ERROR: Failed to clone obsidian-sample-theme
-        echo Check your internet connection and try again
-        cd "%~dp0\.."
-        exit /b 1
-    )
-    cd "%~dp0\.."
-) else (
-    echo Updating obsidian-sample-theme...
-    cd "%CENTRAL_REF%\obsidian-sample-theme"
-    git pull
-    if %errorlevel% neq 0 (
-        echo WARNING: Failed to update obsidian-sample-theme (continuing anyway)
-    )
-    cd "%~dp0\.."
-)
-
-if not exist "%CENTRAL_REF%\eslint-plugin" (
-    echo Cloning eslint-plugin...
-    cd "%CENTRAL_REF%"
-    git clone https://github.com/obsidianmd/eslint-plugin.git eslint-plugin
-    if %errorlevel% neq 0 (
-        echo ERROR: Failed to clone eslint-plugin
-        echo Check your internet connection and try again
-        cd "%~dp0\.."
-        exit /b 1
-    )
-    cd "%~dp0\.."
-) else (
-    echo Updating eslint-plugin...
-    cd "%CENTRAL_REF%\eslint-plugin"
-    git pull
-    if %errorlevel% neq 0 (
-        echo WARNING: Failed to update eslint-plugin (continuing anyway)
-    )
-    cd "%~dp0\.."
+REM Project-specific themes
+for /f "tokens=1,2 delims=|" %%a in ("
+obsidian-minimal|https://github.com/kepano/obsidian-minimal
+") do (
+    call :CloneOrUpdate "%%a" "%%b" "%CENTRAL_REF%\themes"
 )
 
 REM Ensure project .ref directory exists
 if not exist ".ref" mkdir .ref
 
 REM Create symlinks for each core project
-echo Creating symlink: obsidian-api
-if exist ".ref\obsidian-api" rmdir ".ref\obsidian-api"
-mklink /J ".ref\obsidian-api" "%CENTRAL_REF%\obsidian-api"
-if errorlevel 1 (
-    echo ERROR: Failed to create symlink for obsidian-api
-    exit /b 1
+call :CreateSymlink ".ref\obsidian-api" "%CENTRAL_REF%\obsidian-api" "obsidian-api"
+call :CreateSymlink ".ref\obsidian-sample-plugin" "%CENTRAL_REF%\obsidian-sample-plugin" "obsidian-sample-plugin"
+call :CreateSymlink ".ref\obsidian-developer-docs" "%CENTRAL_REF%\obsidian-developer-docs" "obsidian-developer-docs"
+call :CreateSymlink ".ref\obsidian-plugin-docs" "%CENTRAL_REF%\obsidian-plugin-docs" "obsidian-plugin-docs"
+call :CreateSymlink ".ref\obsidian-sample-theme" "%CENTRAL_REF%\obsidian-sample-theme" "obsidian-sample-theme"
+call :CreateSymlink ".ref\eslint-plugin" "%CENTRAL_REF%\eslint-plugin" "eslint-plugin"
+
+REM Ensure project .ref/plugins and .ref/themes directories exist
+if not exist ".ref\plugins" mkdir .ref\plugins
+if not exist ".ref\themes" mkdir .ref\themes
+
+REM Create symlinks for each project-specific plugin
+for /f "tokens=1,2 delims=|" %%a in ("
+obsidian-contextual-typography|https://github.com/mgmeyers/obsidian-contextual-typography
+obsidian-dataview|https://github.com/blacksmithgu/obsidian-dataview
+quickadd|https://github.com/chhoumann/quickadd
+obsidian-kanban|https://github.com/obsidian-community/obsidian-kanban
+MetaEdit|https://github.com/chhoumann/MetaEdit
+obsidian-ui-tweaker|https://github.com/davidvkimball/obsidian-ui-tweaker
+obsidian-tasks|https://github.com/obsidian-tasks-group/obsidian-tasks
+") do (
+    call :CreateSymlink ".ref\plugins\%%a" "%CENTRAL_REF%\plugins\%%a" "%%a"
 )
 
-echo Creating symlink: obsidian-sample-plugin
-if exist ".ref\obsidian-sample-plugin" rmdir ".ref\obsidian-sample-plugin"
-mklink /J ".ref\obsidian-sample-plugin" "%CENTRAL_REF%\obsidian-sample-plugin"
-if errorlevel 1 (
-    echo ERROR: Failed to create symlink for obsidian-sample-plugin
-    exit /b 1
-)
-
-echo Creating symlink: obsidian-developer-docs
-if exist ".ref\obsidian-developer-docs" rmdir ".ref\obsidian-developer-docs"
-mklink /J ".ref\obsidian-developer-docs" "%CENTRAL_REF%\obsidian-developer-docs"
-if errorlevel 1 (
-    echo ERROR: Failed to create symlink for obsidian-developer-docs
-    exit /b 1
-)
-
-echo Creating symlink: obsidian-plugin-docs
-if exist ".ref\obsidian-plugin-docs" rmdir ".ref\obsidian-plugin-docs"
-mklink /J ".ref\obsidian-plugin-docs" "%CENTRAL_REF%\obsidian-plugin-docs"
-if errorlevel 1 (
-    echo ERROR: Failed to create symlink for obsidian-plugin-docs
-    exit /b 1
-)
-
-echo Creating symlink: obsidian-sample-theme
-if exist ".ref\obsidian-sample-theme" rmdir ".ref\obsidian-sample-theme"
-mklink /J ".ref\obsidian-sample-theme" "%CENTRAL_REF%\obsidian-sample-theme"
-if errorlevel 1 (
-    echo ERROR: Failed to create symlink for obsidian-sample-theme
-    exit /b 1
-)
-
-echo Creating symlink: eslint-plugin
-if exist ".ref\eslint-plugin" rmdir ".ref\eslint-plugin"
-mklink /J ".ref\eslint-plugin" "%CENTRAL_REF%\eslint-plugin"
-if errorlevel 1 (
-    echo ERROR: Failed to create symlink for eslint-plugin
-    exit /b 1
+REM Create symlinks for each project-specific theme
+for /f "tokens=1,2 delims=|" %%a in ("
+obsidian-minimal|https://github.com/kepano/obsidian-minimal
+") do (
+    call :CreateSymlink ".ref\themes\%%a" "%CENTRAL_REF%\themes\%%a" "%%a"
 )
 
 echo.
 echo Setup complete!
 echo.
 echo Verifying symlinks...
-dir .ref
+dir .ref /s
+
+exit /b 0
+
+REM Function: Clone or update a single repo
+:CloneOrUpdate
+set "REPO_NAME=%~1"
+set "REPO_URL=%~2"
+set "TARGET_DIR=%~3"
+
+if not exist "%TARGET_DIR%\%REPO_NAME%" (
+    echo Cloning %REPO_NAME%...
+    cd "%TARGET_DIR%"
+    git clone "%REPO_URL%" "%REPO_NAME%"
+    if %errorlevel% neq 0 (
+        echo ERROR: Failed to clone %REPO_NAME%
+        echo Check your internet connection and try again
+        cd "%~dp0\.."
+        exit /b 1
+    )
+    cd "%~dp0\.."
+) else (
+    echo Updating %REPO_NAME%...
+    cd "%TARGET_DIR%\%REPO_NAME%"
+    git pull
+    if %errorlevel% neq 0 (
+        echo WARNING: Failed to update %REPO_NAME% (continuing anyway)
+    )
+    cd "%~dp0\.."
+)
+goto :eof
+
+REM Function: Create a directory junction
+:CreateSymlink
+set "LINK_PATH=%~1"
+set "TARGET_PATH=%~2"
+set "PROJECT_NAME=%~3"
+
+if not exist "%TARGET_PATH%" (
+    echo WARNING: Target not found: %TARGET_PATH%
+    echo   Skipping %PROJECT_NAME%
+    goto :eof
+)
+
+if exist "%LINK_PATH%" rmdir "%LINK_PATH%"
+mklink /J "%LINK_PATH%" "%TARGET_PATH%"
+if errorlevel 1 (
+    echo ERROR: Failed to create symlink for %PROJECT_NAME%
+    exit /b 1
+)
+goto :eof
 
