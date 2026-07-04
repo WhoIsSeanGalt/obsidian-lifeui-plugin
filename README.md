@@ -40,7 +40,7 @@ All notes use standard Obsidian YAML frontmatter. The minimum required property 
 
 ```yaml
 ---
-alias: Improve Cardio
+aliases: ["Improve Cardio"]
 object: objective
 reason: Build sustainable fitness habits
 status: activated
@@ -59,7 +59,7 @@ parent: "[[Health & Fitness]]"
 
 ```yaml
 ---
-alias: Run 50km in July
+aliases: ["Run 50km in July"]
 object: key-result
 status: activated
 timespan: 2026-07
@@ -76,7 +76,7 @@ parent: "[[2026-07-03 Improve Cardio]]"
 
 ```yaml
 ---
-alias: Running Plan Q3 2026
+aliases: ["Running Plan Q3 2026"]
 object: project
 subtitle: Periodic overload plan for maximizing weekly distance
 status: unprocessed
@@ -93,7 +93,7 @@ parent: "[[2026-07-03 Run 50km in July]]"
 | Property   | Notes                                                                                           |
 |------------|-------------------------------------------------------------------------------------------------|
 | `object`   | Required. Values: `goals`, `area`, `objective`, `key-result`, `project`                        |
-| `alias`    | Plain display name (used on kanban cards). For date-prefixed files, stores name without prefix. |
+| `aliases`    | Plain display name (used on kanban cards). For date-prefixed files, the first element stores the name without prefix. |
 | `parent`   | Wikilink to parent note's **full basename** (including date prefix if present).                |
 | `status`   | `unprocessed` · `prepared` · `blocked` · `activated` · `completed` · `discarded`              |
 | `tracking` | Key Results only: `auto` (task rollup) or `manual` (`progress`/`target` properties)            |
@@ -105,9 +105,19 @@ Date fields (`due`, `scheduled`, `start`, `done`, `cancelled`) are Obsidian Task
 
 ## Filename Convention
 
-Objective, Key Result, and Project notes are created with a `YYYY-MM-DD ` prefix (e.g. `2026-07-03 Improve Cardio.md`) so the file panel sorts chronologically. Area and Goals notes use plain names. The `alias` property stores the plain name for clean display on kanban cards and in wikilinks.
+Objective, Key Result, and Project notes are created with a `YYYY-MM-DD ` prefix (e.g. `2026-07-03 Improve Cardio.md`) so the file panel sorts chronologically. Area and Goals notes use plain names. The `aliases` property stores the plain name for clean display on kanban cards and in wikilinks.
 
 ---
+
+## Parent Link Resolution
+
+LifeUI resolves `parent` wikilinks using Obsidian's `metadataCache`. If a `parent` wikilink resolves to a single note, that note is the parent regardless of its folder. If two or more notes share the same basename or alias, LifeUI picks the candidate located in the expected parent folder (or any subfolder):
+
+- Objectives expect their Area parent in `areasFolder`.
+- Key Results expect their Objective parent in `objectivesFolder`.
+- Projects expect their Key Result parent in `keyResultsFolder`.
+
+If no disambiguating candidate exists, the parent link is treated as broken. Objectives with broken parent links appear in the **Uncategorized** column on the Goals board with a warning notice; Key Results and Projects with broken links do not appear on any parent board.
 
 ## Installation
 
@@ -121,7 +131,7 @@ Objective, Key Result, and Project notes are created with a `YYYY-MM-DD ` prefix
 
 ## Quick Start
 
-1. Run **LifeUI: Create goals** from the command palette to generate your Goals dashboard note.
+1. Run **LifeUI: Create or open goals** from the command palette to create or open your Goals dashboard note. If the file exists but is missing `object: goals`, `aliases`, or the `lifeui-kanban` codeblock, LifeUI offers a single repair action to add the missing elements.
 2. Open the Goals note — a kanban board renders automatically.
 3. Run **LifeUI: Create area** to add your first Area. It appears as a column on the Goals board.
 4. Run **LifeUI: Create objective**, fill in a name, and assign it to your Area. It appears as a card.
@@ -164,7 +174,7 @@ LifeUI uses a plain YAML `parent` property instead:
 parent: "[[2022-02-11 - Run 1000 km in 2022]]"
 ```
 
-**What to change:** Move the `Goal::` inline field value into a `parent:` YAML property. The LifeUI kanban board and progress codeblocks use `parent` for all hierarchy queries. The `Goal::` inline field can remain for Dataview compatibility — LifeUI ignores it.
+**What to change:** Move the `Goal::` inline field value into a `parent:` YAML property. The LifeUI kanban board and progress codeblocks use `parent` for all hierarchy queries. The `Goal::` inline field can remain for Dataview compatibility — LifeUI ignores it. LifeUI does not write chhoumann-specific tags or fields; it reads the same `object` and `parent` conventions it writes itself.
 
 ### 3. Hierarchy root: `parent` links to Area, not directly to Goals dashboard
 
