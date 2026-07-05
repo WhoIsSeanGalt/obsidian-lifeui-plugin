@@ -27,7 +27,7 @@ __export(main_exports, {
   default: () => LifeUIPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian5 = require("obsidian");
+var import_obsidian12 = require("obsidian");
 
 // src/settings.ts
 var import_obsidian2 = require("obsidian");
@@ -3307,13 +3307,1084 @@ var NoteListenerRegistry = class {
   }
 };
 
+// src/commands/create-area.ts
+var import_obsidian7 = require("obsidian");
+
+// src/commands/token-input.ts
+var TokenInput = class {
+  constructor(container, options) {
+    this.focused = false;
+    var _a, _b;
+    this.candidates = [...options.candidates];
+    this.displayName = options.displayName;
+    this.onChange = options.onChange;
+    this.selected = [...(_a = options.initialSelection) != null ? _a : []];
+    this.render(container, (_b = options.placeholder) != null ? _b : "Type to filter notes...");
+  }
+  getSelected() {
+    return [...this.selected];
+  }
+  setSelected(selected) {
+    this.selected = [...selected];
+    this.update();
+  }
+  render(container, placeholder) {
+    const wrapper = container.createDiv({ cls: "lifeui-token-input-wrapper" });
+    this.chipsEl = wrapper.createDiv({ cls: "lifeui-token-chips" });
+    this.inputEl = wrapper.createEl("input", {
+      type: "text",
+      placeholder,
+      cls: "lifeui-token-input"
+    });
+    this.suggestionsEl = wrapper.createDiv({ cls: "lifeui-token-suggestions" });
+    this.inputEl.addEventListener("input", () => this.updateSuggestions());
+    this.inputEl.addEventListener("focus", () => {
+      this.focused = true;
+      this.updateSuggestions();
+    });
+    this.inputEl.addEventListener("blur", () => {
+      this.focused = false;
+      this.hideSuggestions();
+    });
+    this.inputEl.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.stopPropagation();
+      const query = this.inputEl.value.trim().toLowerCase();
+      const selectedPaths = new Set(this.selected.map((f) => f.path));
+      const matches2 = this.candidates.filter((f) => !selectedPaths.has(f.path) && this.displayName(f).toLowerCase().includes(query));
+      if (matches2[0]) this.add(matches2[0]);
+    });
+    this.update();
+  }
+  update() {
+    this.renderChips();
+    this.updateSuggestions();
+  }
+  renderChips() {
+    this.chipsEl.empty();
+    for (const file of this.selected) {
+      const chip = this.chipsEl.createDiv({ cls: "lifeui-token-chip" });
+      chip.createSpan({ text: this.displayName(file) });
+      const removeBtn = chip.createEl("button", { text: "\xD7", cls: "lifeui-token-remove" });
+      removeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.remove(file);
+      });
+    }
+  }
+  hideSuggestions() {
+    this.suggestionsEl.empty();
+  }
+  updateSuggestions() {
+    if (!this.focused) {
+      this.suggestionsEl.empty();
+      return;
+    }
+    const query = this.inputEl.value.trim().toLowerCase();
+    const selectedPaths = new Set(this.selected.map((f) => f.path));
+    const matches2 = this.candidates.filter((f) => !selectedPaths.has(f.path)).filter((f) => this.displayName(f).toLowerCase().includes(query));
+    this.suggestionsEl.empty();
+    if (matches2.length === 0) {
+      this.suggestionsEl.createDiv({ cls: "lifeui-token-empty setting-item-description", text: "No matching notes" });
+      return;
+    }
+    for (const file of matches2) {
+      const item = this.suggestionsEl.createDiv({ cls: "lifeui-token-suggestion", text: this.displayName(file) });
+      item.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        this.add(file);
+      });
+    }
+  }
+  add(file) {
+    if (this.selected.some((f) => f.path === file.path)) return;
+    this.selected.push(file);
+    this.inputEl.value = "";
+    this.update();
+    this.onChange([...this.selected]);
+  }
+  remove(file) {
+    this.selected = this.selected.filter((f) => f.path !== file.path);
+    this.update();
+    this.onChange([...this.selected]);
+  }
+};
+
+// src/commands/wizard-modal.ts
+var import_obsidian5 = require("obsidian");
+var WizardModal = class extends import_obsidian5.Modal {
+  constructor(app, plugin, title, steps, initialData, onSubmit) {
+    super(app);
+    this.currentIndex = 0;
+    this.plugin = plugin;
+    this.wizardTitle = title;
+    this.steps = steps;
+    this.data = initialData;
+    this.onSubmit = onSubmit;
+    this.stepStates = new Array(steps.length).fill("completed");
+  }
+  onOpen() {
+    this.contentEl.empty();
+    this.titleEl.textContent = this.buildTitle();
+    this.stepContainer = this.contentEl.createDiv({ cls: "lifeui-wizard-step" });
+    this.errorEl = this.contentEl.createDiv({ cls: "lifeui-wizard-error" });
+    const footer = this.contentEl.createDiv({ cls: "lifeui-wizard-footer" });
+    const footerLeft = footer.createDiv({ cls: "lifeui-wizard-footer-left" });
+    this.backBtn = footerLeft.createEl("button", { text: "Back", cls: "mod-cta" });
+    this.nextBtn = footerLeft.createEl("button", { text: "Next", cls: "mod-cta" });
+    const footerCenter = footer.createDiv({ cls: "lifeui-wizard-footer-center" });
+    this.progressEl = footerCenter.createSpan({ cls: "lifeui-wizard-progress" });
+    const footerRight = footer.createDiv({ cls: "lifeui-wizard-footer-right" });
+    this.createBtn = footerRight.createEl("button", { text: "Create", cls: "mod-cta lifeui-wizard-create" });
+    this.backBtn.addEventListener("click", () => this.goBack());
+    this.nextBtn.addEventListener("click", () => this.goNext());
+    this.createBtn.addEventListener("click", () => this.skipToSubmit());
+    this.contentEl.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      const target = e.target;
+      if (target.tagName === "BUTTON" || target.classList.contains("lifeui-token-input")) return;
+      e.preventDefault();
+      this.goNext();
+    });
+    this.contentEl.addEventListener("input", () => this.updateCreateButton());
+    this.contentEl.addEventListener("change", () => this.updateCreateButton());
+    this.renderStep();
+  }
+  buildTitle() {
+    return this.wizardTitle;
+  }
+  buildProgress() {
+    const symbols = this.steps.map((step, i) => {
+      if (i === this.currentIndex) {
+        return step.required ? "\u{1F534}" : "\u{1F535}";
+      }
+      if (i < this.currentIndex) {
+        const state = this.stepStates[i];
+        if (state === "skipped") return "\u2796";
+        return step.required ? "\u2705" : "\u2611\uFE0F";
+      }
+      return step.required ? "\u2B55" : "\u26AA";
+    });
+    return symbols.join(" ");
+  }
+  renderStep() {
+    this.stepContainer.empty();
+    this.clearError();
+    this.titleEl.textContent = this.buildTitle();
+    this.backBtn.style.display = this.currentIndex === 0 ? "none" : "";
+    this.nextBtn.style.display = this.currentIndex === this.steps.length - 1 ? "none" : "";
+    this.nextBtn.textContent = "Next";
+    this.progressEl.textContent = this.buildProgress();
+    this.createBtn.style.display = this.shouldShowCreate() ? "" : "none";
+    this.updateCreateButton();
+    const step = this.steps[this.currentIndex];
+    step.render(this.stepContainer, this.data, (patch) => {
+      this.data = { ...this.data, ...patch };
+    }, this);
+  }
+  goNext() {
+    const step = this.steps[this.currentIndex];
+    const error = step.validate ? step.validate(this.data) : null;
+    if (error) {
+      this.setError(error);
+      return;
+    }
+    this.clearError();
+    const hasInput = step.hasInput ? step.hasInput(this.data) : true;
+    this.stepStates[this.currentIndex] = step.required || hasInput ? "completed" : "skipped";
+    this.currentIndex++;
+    if (this.currentIndex >= this.steps.length) {
+      void this.submit();
+      return;
+    }
+    this.renderStep();
+  }
+  updateCreateButton() {
+    this.createBtn.disabled = !this.isCreateEnabled();
+  }
+  isCreateEnabled() {
+    const step = this.steps[this.currentIndex];
+    if (step.validate && step.validate(this.data)) return false;
+    return true;
+  }
+  shouldShowCreate() {
+    if (this.currentIndex === this.steps.length - 1) return true;
+    if (this.currentIndex >= this.steps.length - 1) return false;
+    return this.steps.slice(this.currentIndex + 1).every((step) => !step.required);
+  }
+  skipToSubmit() {
+    const step = this.steps[this.currentIndex];
+    const error = step.validate ? step.validate(this.data) : null;
+    if (error) {
+      this.setError(error);
+      return;
+    }
+    this.clearError();
+    const hasInput = step.hasInput ? step.hasInput(this.data) : true;
+    this.stepStates[this.currentIndex] = step.required || hasInput ? "completed" : "skipped";
+    for (let i = this.currentIndex + 1; i < this.steps.length; i++) {
+      this.stepStates[i] = "skipped";
+    }
+    void this.submit();
+  }
+  goBack() {
+    if (this.currentIndex === 0) return;
+    this.currentIndex--;
+    this.renderStep();
+  }
+  async submit() {
+    this.nextBtn.disabled = true;
+    this.backBtn.disabled = true;
+    this.createBtn.disabled = true;
+    try {
+      await this.onSubmit(this.data);
+      this.close();
+    } catch (e) {
+      this.setError(String(e));
+      this.nextBtn.disabled = false;
+      this.backBtn.disabled = false;
+      this.createBtn.disabled = !this.isCreateEnabled();
+    }
+  }
+  setError(message) {
+    this.errorEl.textContent = message;
+    this.errorEl.addClass("lifeui-wizard-error-visible");
+  }
+  clearError() {
+    this.errorEl.textContent = "";
+    this.errorEl.removeClass("lifeui-wizard-error-visible");
+  }
+  refreshTitle() {
+    this.titleEl.textContent = this.buildTitle();
+    this.progressEl.textContent = this.buildProgress();
+  }
+};
+
+// src/commands/note-creation.ts
+var import_obsidian6 = require("obsidian");
+function getToday() {
+  return window.moment().format("YYYY-MM-DD");
+}
+function getDatePrefix() {
+  return getToday() + " ";
+}
+function getDisplayName2(plugin, file) {
+  var _a;
+  const cache = plugin.app.metadataCache.getFileCache(file);
+  const rawAliases = (_a = cache == null ? void 0 : cache.frontmatter) == null ? void 0 : _a.aliases;
+  if (Array.isArray(rawAliases) && rawAliases.length > 0 && typeof rawAliases[0] === "string" && rawAliases[0].trim()) {
+    return rawAliases[0].trim();
+  }
+  return file.basename;
+}
+function buildBodyCodeblocks(type) {
+  const blocks = [];
+  if (type === "objective" || type === "key-result") {
+    blocks.push("```lifeui-progress\n```");
+  }
+  if (type === "goals" || type === "area" || type === "objective" || type === "key-result") {
+    blocks.push("```lifeui-kanban\n```");
+  }
+  if (type === "project") {
+    blocks.push("```lifeui-progress\n```");
+  }
+  return blocks.join("\n\n");
+}
+function buildParentWikilink(basename) {
+  return `[[${basename}]]`;
+}
+async function ensureFolder(plugin, folderPath) {
+  const normalized = (0, import_obsidian6.normalizePath)(folderPath);
+  if (!normalized || normalized === "/") return;
+  const existing = plugin.app.vault.getAbstractFileByPath(normalized);
+  if (existing instanceof import_obsidian6.TFolder) return;
+  if (existing) throw new Error(`A file exists at the destination folder path: ${normalized}`);
+  const parentIndex = normalized.lastIndexOf("/");
+  if (parentIndex > 0) {
+    await ensureFolder(plugin, normalized.substring(0, parentIndex));
+  }
+  await plugin.app.vault.createFolder(normalized);
+}
+async function createNoteFile(plugin, folderPath, fileName, body) {
+  const normalized = (0, import_obsidian6.normalizePath)(`${folderPath}/${fileName}`);
+  const existing = plugin.app.vault.getAbstractFileByPath(normalized);
+  if (existing) throw new Error(`A file named "${fileName}" already exists.`);
+  return plugin.app.vault.create(normalized, body);
+}
+function getObjectType(plugin, file) {
+  var _a;
+  const cache = plugin.app.metadataCache.getFileCache(file);
+  const rawObject = (_a = cache == null ? void 0 : cache.frontmatter) == null ? void 0 : _a.object;
+  return rawObject ? fmStr(rawObject).toLowerCase() : null;
+}
+function isFileInFolder(file, folderPath) {
+  var _a, _b;
+  const normalized = (0, import_obsidian6.normalizePath)(folderPath);
+  const parentPath = (_b = (_a = file.parent) == null ? void 0 : _a.path) != null ? _b : "";
+  return parentPath === normalized || parentPath.startsWith(normalized + "/");
+}
+function resolveParentFile(plugin, childFile, parentType, expectedFolder) {
+  var _a, _b;
+  const cache = plugin.app.metadataCache.getFileCache(childFile);
+  const parentProp = fmStr((_a = cache == null ? void 0 : cache.frontmatter) == null ? void 0 : _a.parent);
+  const target = extractWikilinkTarget(parentProp);
+  if (!target) return null;
+  const candidates = plugin.app.vault.getMarkdownFiles().filter((f) => {
+    if (f.basename !== target) return false;
+    const type = getObjectType(plugin, f);
+    if (type !== parentType) return false;
+    if (!isFileInFolder(f, expectedFolder)) return false;
+    return true;
+  });
+  if (candidates.length !== 1) return null;
+  return (_b = candidates[0]) != null ? _b : null;
+}
+function findChildCandidates(plugin, childType, parentType, expectedFolder) {
+  const results = [];
+  for (const f of plugin.app.vault.getMarkdownFiles()) {
+    const type = getObjectType(plugin, f);
+    if (type !== childType) continue;
+    const parent = resolveParentFile(plugin, f, parentType, expectedFolder);
+    if (parent) continue;
+    results.push(f);
+  }
+  return results.sort((a, b) => getDisplayName2(plugin, a).localeCompare(getDisplayName2(plugin, b)));
+}
+function findParentCandidates(plugin, parentType, expectedFolder) {
+  const results = [];
+  for (const f of plugin.app.vault.getMarkdownFiles()) {
+    const type = getObjectType(plugin, f);
+    if (type !== parentType) continue;
+    if (!isFileInFolder(f, expectedFolder)) continue;
+    results.push(f);
+  }
+  return results.sort((a, b) => getDisplayName2(plugin, a).localeCompare(getDisplayName2(plugin, b)));
+}
+function substituteTemplate(template, values) {
+  let result = template;
+  const entries = Object.entries(values);
+  for (const [key, value] of entries) {
+    result = result.replace(new RegExp(`{{${key}}}`, "g"), () => value != null ? value : "");
+  }
+  return result;
+}
+async function loadTemplate(plugin, templatePath) {
+  const normalized = (0, import_obsidian6.normalizePath)(templatePath);
+  if (!normalized) return null;
+  const file = plugin.app.vault.getAbstractFileByPath(normalized);
+  if (!(file instanceof import_obsidian6.TFile)) return null;
+  return plugin.app.vault.cachedRead(file);
+}
+async function createNoteFromTemplateOrInline(plugin, options) {
+  var _a;
+  const template = options.templatePath ? await loadTemplate(plugin, options.templatePath) : null;
+  const body = template !== null ? substituteTemplate(template, (_a = options.templateValues) != null ? _a : {}) : buildBodyCodeblocks(options.noteType);
+  await ensureFolder(plugin, options.folderPath);
+  return createNoteFile(plugin, options.folderPath, options.fileName, body);
+}
+async function applyFrontMatter(plugin, file, properties) {
+  await plugin.app.fileManager.processFrontMatter(file, (frontmatter) => {
+    for (const [key, value] of Object.entries(properties)) {
+      frontmatter[key] = value;
+    }
+  });
+}
+function isValidDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  return window.moment(value, "YYYY-MM-DD", true).isValid();
+}
+function openNote(plugin, file) {
+  void plugin.app.workspace.openLinkText(file.basename, "", false);
+}
+
+// src/commands/create-area.ts
+function createAreaCommand(plugin) {
+  const initialData = { name: "", linkedObjectives: [] };
+  const steps = [
+    {
+      id: "name",
+      required: true,
+      render: (container, data, updateData) => {
+        new import_obsidian7.Setting(container).setName("Name*").setDesc("Required").addText((text) => {
+          text.setValue(data.name).onChange((value) => updateData({ name: value }));
+          text.inputEl.focus();
+        });
+      },
+      validate: (data) => validateAreaName(plugin, data.name),
+      hasInput: (data) => data.name.trim().length > 0
+    },
+    {
+      id: "link-objectives",
+      required: false,
+      render: (container, data, updateData) => {
+        container.createEl("label", { cls: "lifeui-wizard-step-label lifeui-wizard-no-border", text: "Related Objectives" });
+        const candidates = findChildCandidates(plugin, "objective", "area", plugin.settings.areasFolder);
+        new TokenInput(container, {
+          candidates,
+          displayName: (f) => getDisplayName2(plugin, f),
+          initialSelection: data.linkedObjectives,
+          onChange: (selected) => updateData({ linkedObjectives: selected })
+        });
+      },
+      hasInput: (data) => data.linkedObjectives.length > 0
+    }
+  ];
+  new WizardModal(plugin.app, plugin, "Create Area", steps, initialData, async (data) => {
+    const name = data.name.trim();
+    const folderPath = (0, import_obsidian7.normalizePath)(plugin.settings.areasFolder);
+    const fileName = `${name}.md`;
+    const file = await createNoteFromTemplateOrInline(plugin, {
+      folderPath,
+      fileName,
+      noteType: "area",
+      templatePath: plugin.settings.areaTemplate,
+      templateValues: {
+        name,
+        aliases: `["${name}"]`,
+        object: "area",
+        created: getToday()
+      }
+    });
+    await applyFrontMatter(plugin, file, {
+      aliases: [name],
+      object: "area",
+      created: getToday()
+    });
+    for (const child of data.linkedObjectives) {
+      await applyFrontMatter(plugin, child, { parent: buildParentWikilink(name) });
+    }
+    openNote(plugin, file);
+  }).open();
+}
+function validateAreaName(plugin, name) {
+  const trimmed = name.trim();
+  if (!trimmed) return "Name is required.";
+  const folderPath = (0, import_obsidian7.normalizePath)(plugin.settings.areasFolder);
+  const fullPath = (0, import_obsidian7.normalizePath)(`${folderPath}/${trimmed}.md`);
+  const existing = plugin.app.vault.getAbstractFileByPath(fullPath);
+  if (existing) return `A file named "${trimmed}.md" already exists in ${folderPath}.`;
+  return null;
+}
+
+// src/commands/create-key-result.ts
+var import_obsidian8 = require("obsidian");
+function createKeyResultCommand(plugin) {
+  const initialData = {
+    name: "",
+    tracking: "auto",
+    direction: "up",
+    target: "",
+    progress: "0",
+    timespan: "",
+    due: "",
+    scheduled: "",
+    start: "",
+    objective: null,
+    linkedProjects: []
+  };
+  const steps = [
+    {
+      id: "name",
+      required: true,
+      render: (container, data, updateData) => {
+        new import_obsidian8.Setting(container).setName("Name*").setDesc("Required").addText((text) => {
+          text.setValue(data.name).onChange((value) => updateData({ name: value }));
+          text.inputEl.focus();
+        });
+      },
+      validate: (data) => validateKeyResultName(plugin, data.name),
+      hasInput: (data) => data.name.trim().length > 0
+    },
+    {
+      id: "tracking",
+      required: true,
+      render: (container, data, updateData, wizard) => {
+        new import_obsidian8.Setting(container).setClass("lifeui-kr-tracking-toggle").setName("Auto tracking").addToggle((toggle) => {
+          toggle.setValue(data.tracking === "auto");
+          toggle.onChange((value) => {
+            const tracking = value ? "auto" : "manual";
+            updateData({ tracking });
+            wizard.refreshTitle();
+            renderTrackingHelp(container, tracking);
+            renderTrackingDetails(container, { ...data, tracking }, updateData);
+          });
+        });
+        renderTrackingHelp(container, data.tracking);
+        renderTrackingDetails(container, data, updateData);
+      },
+      validate: (data) => validateTracking(data)
+    },
+    {
+      id: "timetable",
+      required: false,
+      render: (container, data, updateData) => {
+        renderDateField(container, "Timespan", data.timespan, (value) => updateData({ timespan: value }));
+        renderDateField(container, "Due", data.due, (value) => updateData({ due: value }), true);
+        renderDateField(container, "Scheduled", data.scheduled, (value) => updateData({ scheduled: value }), true);
+        renderDateField(container, "Start", data.start, (value) => updateData({ start: value }), true);
+      },
+      validate: (data) => validateDates(data),
+      hasInput: (data) => [data.timespan, data.due, data.scheduled, data.start].some((v) => v.trim().length > 0)
+    },
+    {
+      id: "objective",
+      required: false,
+      render: (container, data, updateData) => {
+        const candidates = findParentCandidates(plugin, "objective", plugin.settings.objectivesFolder);
+        new import_obsidian8.Setting(container).setClass("lifeui-wizard-no-border").setName("Related Objective").addDropdown((dropdown) => {
+          dropdown.addOption("", "None");
+          for (const f of candidates) {
+            dropdown.addOption(f.path, getDisplayName2(plugin, f));
+          }
+          if (data.objective) dropdown.setValue(data.objective.path);
+          dropdown.onChange((value) => {
+            const file = value ? plugin.app.vault.getAbstractFileByPath(value) : null;
+            updateData({ objective: file instanceof import_obsidian8.TFile ? file : null });
+          });
+          if (data.objective) dropdown.setValue(data.objective.path);
+        });
+      },
+      hasInput: (data) => data.objective !== null
+    },
+    {
+      id: "link-projects",
+      required: false,
+      render: (container, data, updateData) => {
+        container.createEl("label", { cls: "lifeui-wizard-step-label lifeui-wizard-no-border", text: "Related Projects" });
+        const candidates = findChildCandidates(plugin, "project", "key-result", plugin.settings.keyResultsFolder);
+        new TokenInput(container, {
+          candidates,
+          displayName: (f) => getDisplayName2(plugin, f),
+          initialSelection: data.linkedProjects,
+          onChange: (selected) => updateData({ linkedProjects: selected })
+        });
+      },
+      hasInput: (data) => data.linkedProjects.length > 0
+    }
+  ];
+  new WizardModal(plugin.app, plugin, "Create Key Result", steps, initialData, async (data) => {
+    const plainName = data.name.trim();
+    const fileName = `${getDatePrefix()}${plainName}.md`;
+    const folderPath = (0, import_obsidian8.normalizePath)(plugin.settings.keyResultsFolder);
+    const isManual = data.tracking === "manual";
+    const targetNum = isManual ? Number(data.target) : 0;
+    const progressNum = isManual ? Number(data.progress) : 0;
+    const properties = {
+      aliases: [plainName],
+      object: "key-result",
+      timespan: data.timespan,
+      due: data.due,
+      scheduled: data.scheduled,
+      start: data.start,
+      done: "",
+      cancelled: "",
+      created: getToday(),
+      tracking: data.tracking,
+      parent: data.objective ? buildParentWikilink(data.objective.basename) : "",
+      status: "unprocessed"
+    };
+    if (isManual) {
+      properties.target = targetNum;
+      properties.direction = data.direction;
+      properties.progress = progressNum;
+    }
+    const templateValues = {
+      name: plainName,
+      aliases: `["${plainName}"]`,
+      object: "key-result",
+      timespan: data.timespan,
+      due: data.due,
+      scheduled: data.scheduled,
+      start: data.start,
+      done: "",
+      cancelled: "",
+      created: getToday(),
+      tracking: data.tracking,
+      target: isManual ? String(targetNum) : "",
+      direction: isManual ? data.direction : "",
+      progress: isManual ? String(progressNum) : "",
+      parent: data.objective ? buildParentWikilink(data.objective.basename) : "",
+      status: "unprocessed"
+    };
+    const file = await createNoteFromTemplateOrInline(plugin, {
+      folderPath,
+      fileName,
+      noteType: "key-result",
+      templatePath: plugin.settings.keyResultTemplate,
+      templateValues
+    });
+    await applyFrontMatter(plugin, file, properties);
+    for (const child of data.linkedProjects) {
+      await applyFrontMatter(plugin, child, { parent: buildParentWikilink(file.basename) });
+    }
+    openNote(plugin, file);
+  }).open();
+}
+function renderTrackingHelp(container, tracking) {
+  const existing = container.querySelectorAll(".lifeui-kr-help");
+  Array.from(existing).forEach((el) => el.remove());
+  const text = tracking === "auto" ? "Auto tracking calculates progress by rolling up completed tasks from linked projects and notes." : "Manual tracking lets you set a target value and update progress yourself.";
+  container.createEl("p", { cls: "lifeui-kr-help setting-item-description", text });
+}
+function renderTrackingDetails(container, data, updateData) {
+  const existing = container.querySelectorAll(".lifeui-kr-manual-controls");
+  Array.from(existing).forEach((el) => el.remove());
+  if (data.tracking !== "manual") return;
+  const wrapper = container.createDiv({ cls: "lifeui-kr-manual-controls" });
+  new import_obsidian8.Setting(wrapper).setName("Direction").addDropdown((dropdown) => {
+    dropdown.addOption("up", "Up");
+    dropdown.addOption("down", "Down");
+    dropdown.setValue(data.direction);
+    dropdown.onChange((value) => updateData({ direction: value }));
+  });
+  new import_obsidian8.Setting(wrapper).setName("Target").addText((text) => text.setValue(data.target).onChange((value) => updateData({ target: value })));
+  new import_obsidian8.Setting(wrapper).setName("Progress").addText((text) => text.setValue(data.progress).onChange((value) => updateData({ progress: value })));
+}
+function validateKeyResultName(plugin, name) {
+  const trimmed = name.trim();
+  if (!trimmed) return "Name is required.";
+  const fileName = `${getDatePrefix()}${trimmed}.md`;
+  const folderPath = (0, import_obsidian8.normalizePath)(plugin.settings.keyResultsFolder);
+  const fullPath = (0, import_obsidian8.normalizePath)(`${folderPath}/${fileName}`);
+  if (plugin.app.vault.getAbstractFileByPath(fullPath)) {
+    return `A file named "${fileName}" already exists in ${folderPath}.`;
+  }
+  return null;
+}
+function validateTracking(data) {
+  if (data.tracking !== "auto" && data.tracking !== "manual") {
+    return "Tracking must be Auto or Manual.";
+  }
+  if (data.tracking === "manual") {
+    if (data.target.trim() && isNaN(Number(data.target))) return "Target must be a number.";
+    if (data.progress.trim() && isNaN(Number(data.progress))) return "Progress must be a number.";
+  }
+  return null;
+}
+function validateDates(data) {
+  const entries = [
+    ["Due", data.due],
+    ["Scheduled", data.scheduled],
+    ["Start", data.start]
+  ];
+  for (const [label, value] of entries) {
+    if (value.trim() && !isValidDate(value)) {
+      return `${label} must be a valid date in YYYY-MM-DD format.`;
+    }
+  }
+  return null;
+}
+function renderDateField(container, label, value, onChange, isDate = false) {
+  new import_obsidian8.Setting(container).setName(label).addText((text) => {
+    text.setValue(value).onChange(onChange);
+    if (isDate) text.setPlaceholder("YYYY-MM-DD");
+  });
+}
+
+// src/commands/create-objective.ts
+var import_obsidian9 = require("obsidian");
+function createObjectiveCommand(plugin) {
+  const initialData = {
+    name: "",
+    reason: "",
+    timespan: "",
+    due: "",
+    scheduled: "",
+    start: "",
+    area: null,
+    linkedKRs: []
+  };
+  const steps = [
+    {
+      id: "name",
+      required: true,
+      render: (container, data, updateData) => {
+        new import_obsidian9.Setting(container).setName("Name*").setDesc("Required").addText((text) => {
+          text.setValue(data.name).onChange((value) => updateData({ name: value }));
+          text.inputEl.focus();
+        });
+        new import_obsidian9.Setting(container).setName("Reason").setDesc("Why this objective matters").addText((text) => text.setValue(data.reason).onChange((value) => updateData({ reason: value })));
+      },
+      validate: (data) => validateObjectiveName(plugin, data.name),
+      hasInput: (data) => data.name.trim().length > 0 || data.reason.trim().length > 0
+    },
+    {
+      id: "timetable",
+      required: false,
+      render: (container, data, updateData) => {
+        renderDateField2(container, "Timespan", data.timespan, (value) => updateData({ timespan: value }));
+        renderDateField2(container, "Due", data.due, (value) => updateData({ due: value }), true);
+        renderDateField2(container, "Scheduled", data.scheduled, (value) => updateData({ scheduled: value }), true);
+        renderDateField2(container, "Start", data.start, (value) => updateData({ start: value }), true);
+      },
+      validate: (data) => validateDates2(data),
+      hasInput: (data) => [data.timespan, data.due, data.scheduled, data.start].some((v) => v.trim().length > 0)
+    },
+    {
+      id: "area",
+      required: false,
+      render: (container, data, updateData) => {
+        const candidates = findParentCandidates(plugin, "area", plugin.settings.areasFolder);
+        new import_obsidian9.Setting(container).setClass("lifeui-wizard-no-border").setName("Related Area").addDropdown((dropdown) => {
+          dropdown.addOption("", "None");
+          for (const f of candidates) {
+            dropdown.addOption(f.path, getDisplayName2(plugin, f));
+          }
+          if (data.area) dropdown.setValue(data.area.path);
+          dropdown.onChange((value) => {
+            updateData({ area: value ? plugin.app.vault.getAbstractFileByPath(value) : null });
+          });
+        });
+      },
+      hasInput: (data) => data.area !== null
+    },
+    {
+      id: "link-key-results",
+      required: false,
+      render: (container, data, updateData) => {
+        container.createEl("label", { cls: "lifeui-wizard-step-label lifeui-wizard-no-border", text: "Related Key Results" });
+        const candidates = findChildCandidates(plugin, "key-result", "objective", plugin.settings.objectivesFolder);
+        new TokenInput(container, {
+          candidates,
+          displayName: (f) => getDisplayName2(plugin, f),
+          initialSelection: data.linkedKRs,
+          onChange: (selected) => updateData({ linkedKRs: selected })
+        });
+      },
+      hasInput: (data) => data.linkedKRs.length > 0
+    }
+  ];
+  new WizardModal(plugin.app, plugin, "Create Objective", steps, initialData, async (data) => {
+    const plainName = data.name.trim();
+    const fileName = `${getDatePrefix()}${plainName}.md`;
+    const folderPath = (0, import_obsidian9.normalizePath)(plugin.settings.objectivesFolder);
+    const file = await createNoteFromTemplateOrInline(plugin, {
+      folderPath,
+      fileName,
+      noteType: "objective",
+      templatePath: plugin.settings.objectiveTemplate,
+      templateValues: {
+        name: plainName,
+        aliases: `["${plainName}"]`,
+        object: "objective",
+        reason: data.reason,
+        timespan: data.timespan,
+        due: data.due,
+        scheduled: data.scheduled,
+        start: data.start,
+        done: "",
+        cancelled: "",
+        created: getToday(),
+        parent: data.area ? buildParentWikilink(data.area.basename) : "",
+        status: "unprocessed"
+      }
+    });
+    await applyFrontMatter(plugin, file, {
+      aliases: [plainName],
+      object: "objective",
+      reason: data.reason,
+      timespan: data.timespan,
+      due: data.due,
+      scheduled: data.scheduled,
+      start: data.start,
+      done: "",
+      cancelled: "",
+      created: getToday(),
+      parent: data.area ? buildParentWikilink(data.area.basename) : "",
+      status: "unprocessed"
+    });
+    for (const child of data.linkedKRs) {
+      await applyFrontMatter(plugin, child, { parent: buildParentWikilink(file.basename) });
+    }
+    openNote(plugin, file);
+  }).open();
+}
+function validateObjectiveName(plugin, name) {
+  const trimmed = name.trim();
+  if (!trimmed) return "Name is required.";
+  const fileName = `${getDatePrefix()}${trimmed}.md`;
+  const folderPath = (0, import_obsidian9.normalizePath)(plugin.settings.objectivesFolder);
+  const fullPath = (0, import_obsidian9.normalizePath)(`${folderPath}/${fileName}`);
+  if (plugin.app.vault.getAbstractFileByPath(fullPath)) {
+    return `A file named "${fileName}" already exists in ${folderPath}.`;
+  }
+  return null;
+}
+function validateDates2(data) {
+  const entries = [
+    ["Due", data.due],
+    ["Scheduled", data.scheduled],
+    ["Start", data.start]
+  ];
+  for (const [label, value] of entries) {
+    if (value.trim() && !isValidDate(value)) {
+      return `${label} must be a valid date in YYYY-MM-DD format.`;
+    }
+  }
+  return null;
+}
+function renderDateField2(container, label, value, onChange, isDate = false) {
+  new import_obsidian9.Setting(container).setName(label).addText((text) => {
+    text.setValue(value).onChange(onChange);
+    if (isDate) text.setPlaceholder("YYYY-MM-DD");
+  });
+}
+
+// src/commands/create-project.ts
+var import_obsidian10 = require("obsidian");
+function createProjectCommand(plugin) {
+  const initialData = {
+    name: "",
+    subtitle: "",
+    timespan: "",
+    due: "",
+    scheduled: "",
+    start: "",
+    keyResult: null
+  };
+  const steps = [
+    {
+      id: "name",
+      required: true,
+      render: (container, data, updateData) => {
+        new import_obsidian10.Setting(container).setName("Name*").setDesc("Required").addText((text) => {
+          text.setValue(data.name).onChange((value) => updateData({ name: value }));
+          text.inputEl.focus();
+        });
+        new import_obsidian10.Setting(container).setName("Subtitle").setDesc("How this project will be accomplished").addText((text) => text.setValue(data.subtitle).onChange((value) => updateData({ subtitle: value })));
+      },
+      validate: (data) => validateProjectName(plugin, data.name),
+      hasInput: (data) => data.name.trim().length > 0 || data.subtitle.trim().length > 0
+    },
+    {
+      id: "timetable",
+      required: false,
+      render: (container, data, updateData) => {
+        renderDateField3(container, "Timespan", data.timespan, (value) => updateData({ timespan: value }));
+        renderDateField3(container, "Due", data.due, (value) => updateData({ due: value }), true);
+        renderDateField3(container, "Scheduled", data.scheduled, (value) => updateData({ scheduled: value }), true);
+        renderDateField3(container, "Start", data.start, (value) => updateData({ start: value }), true);
+      },
+      validate: (data) => validateDates3(data),
+      hasInput: (data) => [data.timespan, data.due, data.scheduled, data.start].some((v) => v.trim().length > 0)
+    },
+    {
+      id: "key-result",
+      required: false,
+      render: (container, data, updateData) => {
+        const candidates = findParentCandidates(plugin, "key-result", plugin.settings.keyResultsFolder);
+        new import_obsidian10.Setting(container).setClass("lifeui-wizard-no-border").setName("Related Key Result").addDropdown((dropdown) => {
+          dropdown.addOption("", "None");
+          for (const f of candidates) {
+            dropdown.addOption(f.path, getDisplayName2(plugin, f));
+          }
+          if (data.keyResult) dropdown.setValue(data.keyResult.path);
+          dropdown.onChange((value) => {
+            updateData({ keyResult: value ? plugin.app.vault.getAbstractFileByPath(value) : null });
+          });
+        });
+      },
+      hasInput: (data) => data.keyResult !== null
+    }
+  ];
+  new WizardModal(plugin.app, plugin, "Create Project", steps, initialData, async (data) => {
+    const plainName = data.name.trim();
+    const fileName = `${getDatePrefix()}${plainName}.md`;
+    const folderPath = (0, import_obsidian10.normalizePath)(plugin.settings.projectsFolder);
+    const file = await createNoteFromTemplateOrInline(plugin, {
+      folderPath,
+      fileName,
+      noteType: "project",
+      templatePath: plugin.settings.projectTemplate,
+      templateValues: {
+        name: plainName,
+        aliases: `["${plainName}"]`,
+        object: "project",
+        subtitle: data.subtitle,
+        timespan: data.timespan,
+        due: data.due,
+        scheduled: data.scheduled,
+        start: data.start,
+        done: "",
+        cancelled: "",
+        created: getToday(),
+        parent: data.keyResult ? buildParentWikilink(data.keyResult.basename) : "",
+        status: "unprocessed"
+      }
+    });
+    await applyFrontMatter(plugin, file, {
+      aliases: [plainName],
+      object: "project",
+      subtitle: data.subtitle,
+      timespan: data.timespan,
+      due: data.due,
+      scheduled: data.scheduled,
+      start: data.start,
+      done: "",
+      cancelled: "",
+      created: getToday(),
+      parent: data.keyResult ? buildParentWikilink(data.keyResult.basename) : "",
+      status: "unprocessed"
+    });
+    openNote(plugin, file);
+  }).open();
+}
+function validateProjectName(plugin, name) {
+  const trimmed = name.trim();
+  if (!trimmed) return "Name is required.";
+  const fileName = `${getDatePrefix()}${trimmed}.md`;
+  const folderPath = (0, import_obsidian10.normalizePath)(plugin.settings.projectsFolder);
+  const fullPath = (0, import_obsidian10.normalizePath)(`${folderPath}/${fileName}`);
+  if (plugin.app.vault.getAbstractFileByPath(fullPath)) {
+    return `A file named "${fileName}" already exists in ${folderPath}.`;
+  }
+  return null;
+}
+function validateDates3(data) {
+  const entries = [
+    ["Due", data.due],
+    ["Scheduled", data.scheduled],
+    ["Start", data.start]
+  ];
+  for (const [label, value] of entries) {
+    if (value.trim() && !isValidDate(value)) {
+      return `${label} must be a valid date in YYYY-MM-DD format.`;
+    }
+  }
+  return null;
+}
+function renderDateField3(container, label, value, onChange, isDate = false) {
+  new import_obsidian10.Setting(container).setName(label).addText((text) => {
+    text.setValue(value).onChange(onChange);
+    if (isDate) text.setPlaceholder("YYYY-MM-DD");
+  });
+}
+
+// src/commands/create-goals.ts
+var import_obsidian11 = require("obsidian");
+async function createOrOpenGoals(plugin) {
+  const goalsPath = (0, import_obsidian11.normalizePath)(plugin.settings.goalsFile);
+  const file = plugin.app.vault.getAbstractFileByPath(goalsPath);
+  if (file instanceof import_obsidian11.TFile) {
+    await handleExistingGoals(plugin, file);
+    return;
+  }
+  const lastSlash = goalsPath.lastIndexOf("/");
+  const folderPath = lastSlash > 0 ? goalsPath.substring(0, lastSlash) : "/";
+  const fileName = lastSlash >= 0 ? goalsPath.substring(lastSlash + 1) : goalsPath;
+  const basename = fileName.replace(/\.md$/i, "");
+  const newFile = await createNoteFromTemplateOrInline(plugin, {
+    folderPath,
+    fileName,
+    noteType: "goals",
+    templatePath: plugin.settings.goalsTemplate,
+    templateValues: {
+      name: basename,
+      aliases: `["${basename}"]`,
+      object: "goals",
+      created: getToday()
+    }
+  });
+  await applyFrontMatter(plugin, newFile, {
+    aliases: [basename],
+    object: "goals"
+  });
+  openNote(plugin, newFile);
+}
+async function handleExistingGoals(plugin, file) {
+  var _a, _b;
+  const cache = plugin.app.metadataCache.getFileCache(file);
+  const rawObject = (_a = cache == null ? void 0 : cache.frontmatter) == null ? void 0 : _a.object;
+  const objectType = rawObject ? fmStr(rawObject).toLowerCase() : "";
+  const rawAliases = (_b = cache == null ? void 0 : cache.frontmatter) == null ? void 0 : _b.aliases;
+  const hasAliases = Array.isArray(rawAliases) && rawAliases.length > 0 && typeof rawAliases[0] === "string" && rawAliases[0].trim() !== "";
+  const content = await plugin.app.vault.read(file);
+  const hasCodeblock = content.includes("```lifeui-kanban");
+  if (objectType === "goals" && hasAliases && hasCodeblock) {
+    openNote(plugin, file);
+    return;
+  }
+  const basename = file.basename;
+  const missing = [];
+  if (objectType !== "goals") missing.push("object: goals");
+  if (!hasAliases) missing.push("aliases");
+  if (!hasCodeblock) missing.push("lifeui-kanban codeblock");
+  new GoalsRepairModal(plugin, missing, async (repair) => {
+    if (repair) {
+      await applyFrontMatter(plugin, file, {
+        aliases: [basename],
+        object: "goals"
+      });
+      if (!hasCodeblock) {
+        const newContent = content.trim() + "\n\n```lifeui-kanban\n```\n";
+        await plugin.app.vault.modify(file, newContent);
+      }
+    }
+    openNote(plugin, file);
+  }).open();
+}
+var GoalsRepairModal = class extends import_obsidian11.Modal {
+  constructor(plugin, missing, onDecision) {
+    super(plugin.app);
+    this.onDecision = onDecision;
+    this.missing = missing;
+    this.titleEl.textContent = "Goals file needs repair";
+  }
+  onOpen() {
+    this.contentEl.empty();
+    const message = this.contentEl.createEl("p");
+    message.textContent = `The goals file exists but is missing: ${this.missing.join(", ")}. Repair it now?`;
+    const footer = this.contentEl.createDiv({ cls: "lifeui-wizard-footer" });
+    const repairBtn = footer.createEl("button", { text: "Repair", cls: "mod-cta" });
+    const openBtn = footer.createEl("button", { text: "Open as-is" });
+    repairBtn.addEventListener("click", () => {
+      this.close();
+      void this.onDecision(true);
+    });
+    openBtn.addEventListener("click", () => {
+      this.close();
+      void this.onDecision(false);
+    });
+  }
+};
+
+// src/commands/index.ts
+function registerCreationCommands(plugin) {
+  plugin.addCommand({
+    id: "create-or-open-goals",
+    name: "Create or open Goals",
+    callback: () => void createOrOpenGoals(plugin)
+  });
+  plugin.addCommand({
+    id: "create-area",
+    name: "Create Area",
+    callback: () => createAreaCommand(plugin)
+  });
+  plugin.addCommand({
+    id: "create-objective",
+    name: "Create Objective",
+    callback: () => createObjectiveCommand(plugin)
+  });
+  plugin.addCommand({
+    id: "create-key-result",
+    name: "Create Key Result",
+    callback: () => createKeyResultCommand(plugin)
+  });
+  plugin.addCommand({
+    id: "create-project",
+    name: "Create Project",
+    callback: () => createProjectCommand(plugin)
+  });
+}
+
 // src/main.ts
-var LifeUIPlugin = class extends import_obsidian5.Plugin {
+var LifeUIPlugin = class extends import_obsidian12.Plugin {
   async onload() {
     await this.loadSettings();
     this.listenerRegistry = new NoteListenerRegistry(this.app);
     this.registerMarkdownCodeBlockProcessor("lifeui-progress", createProgressProcessor(this, this.listenerRegistry));
     this.registerMarkdownCodeBlockProcessor("lifeui-kanban", createKanbanProcessor(this, this.listenerRegistry));
+    registerCreationCommands(this);
     this.addSettingTab(new LifeUISettingTab(this.app, this));
   }
   onunload() {

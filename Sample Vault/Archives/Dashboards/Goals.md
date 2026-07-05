@@ -1,5 +1,7 @@
 ---
 object: goals
+aliases:
+  - Goals
 ---
 ```lifeui-progress
 ```

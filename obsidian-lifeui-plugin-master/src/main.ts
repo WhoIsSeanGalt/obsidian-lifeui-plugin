@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS, LifeUIPluginSettings, LifeUISettingTab } from "./sett
 import { createProgressProcessor } from "./progress/progress-block";
 import { createKanbanProcessor } from "./kanban/kanban-block";
 import { NoteListenerRegistry } from "./utils/note-listener";
+import { registerCreationCommands } from "./commands";
 
 export default class LifeUIPlugin extends Plugin {
 	settings: LifeUIPluginSettings;
@@ -18,6 +19,9 @@ export default class LifeUIPlugin extends Plugin {
 
 		// Register lifeui-kanban codeblock processor
 		this.registerMarkdownCodeBlockProcessor('lifeui-kanban', createKanbanProcessor(this, this.listenerRegistry));
+
+		// Register note creation commands
+		registerCreationCommands(this);
 
 		// This adds a settings tab so the user can configure various aspects of the plugin
 		this.addSettingTab(new LifeUISettingTab(this.app, this));

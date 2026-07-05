@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Pipelines/Goals/Key Results/2026-07-05 Auto KR Test.md",
+                "file": "Areas/Focus/Health1.md",
                 "mode": "preview",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "2026-07-05 Auto KR Test"
+              "title": "Health1"
             }
           }
         ]
@@ -78,7 +78,8 @@
       }
     ],
     "direction": "horizontal",
-    "width": 313.5
+    "width": 313.5,
+    "collapsed": true
   },
   "right": {
     "id": "e9f8dd01b5599332",
@@ -94,7 +95,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "Goals.md",
+                "file": "Areas/Focus/Health1.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -104,7 +105,7 @@
                 "unlinkedCollapsed": true
               },
               "icon": "links-coming-in",
-              "title": "Backlinks for Goals"
+              "title": "Backlinks for Health1"
             }
           },
           {
@@ -185,11 +186,19 @@
   },
   "active": "28dbb46e24a2a18f",
   "lastOpenFiles": [
-    "Pipelines/Goals/Objectives/2026-07-04 Objective Progress Test.md",
+    "Pipelines/Goals/Key Results/2026-07-05 Test.md",
+    "Areas/Focus/Health1.md",
+    "Pipelines/Goals/Key Results/2026-07-05 Test'.md",
+    "Pipelines/Goals/Key Results/2026-07-05 Do 100 pushus a day.md",
+    "Pipelines/Goals/Objectives/2026-07-05 Get stronger.md",
+    "Pipelines/Goals/Projects/2026-07-05 Do calishtenics rroutine.md",
     "Archives/Dashboards/Goals.md",
+    "Pipelines/Goals/Objectives/2026-07-05 Next.md",
+    "Areas/Focus/Health.md",
+    "Pipelines/Goals/Key Results/2026-07-05 Auto KR Test.md",
+    "Pipelines/Goals/Objectives/2026-07-04 Objective Progress Test.md",
     "Areas/Focus/Area Progress Test.md",
     "Pipelines/Goals/Projects/2026-07-05 Project Progress Test.md",
-    "Pipelines/Goals/Key Results/2026-07-05 Auto KR Test.md",
     "Pipelines/Goals/Key Results/2026-07-05 Manual KR Down Test.md",
     "Pipelines/Goals/Key Results/2026-07-05 Manual KR Up Test.md",
     "Unknown Object Test.md",

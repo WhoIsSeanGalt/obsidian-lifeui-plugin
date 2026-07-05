@@ -553,3 +553,114 @@ body.is-mobile .lifeui-kanban-card {
 		transition: none;
 	}
 }
+
+.lifeui-wizard-error {
+	color: var(--text-accent);
+	min-height: 1.5em;
+	padding-top: var(--size-4-2, 8px);
+}
+
+.lifeui-wizard-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--size-4-4, 16px);
+	margin-top: var(--size-4-6, 24px);
+}
+
+.lifeui-wizard-footer-left,
+.lifeui-wizard-footer-right {
+	display: flex;
+	gap: var(--size-4-4, 16px);
+}
+
+.lifeui-wizard-footer-center {
+	text-align: center;
+}
+
+.lifeui-kr-tracking-toggle {
+	border-top: none;
+	padding-top: 0;
+}
+
+.lifeui-wizard-create {
+	margin-left: 0;
+}
+
+.lifeui-kr-manual-controls {
+	border-top: 1px solid var(--background-modifier-border);
+	padding-top: var(--size-4-4, 16px);
+	margin-top: var(--size-4-4, 16px);
+}
+
+.lifeui-wizard-no-border {
+	border-top: none !important;
+	padding-top: 0 !important;
+}
+
+.lifeui-wizard-step-label {
+	display: block;
+	font-weight: var(--bold-weight);
+	margin-bottom: var(--size-4-2, 8px);
+}
+
+.lifeui-token-input-wrapper {
+	position: relative;
+}
+
+.lifeui-token-input {
+	width: 100%;
+	margin-bottom: var(--size-4-2, 8px);
+}
+
+.lifeui-token-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-1, 4px);
+	margin-bottom: var(--size-4-2, 8px);
+}
+
+.lifeui-token-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-4-1, 4px);
+	padding: var(--size-4-1, 4px) var(--size-4-2, 8px);
+	background-color: var(--background-modifier-hover);
+	border-radius: var(--radius-s);
+}
+
+.lifeui-token-remove {
+	border: none;
+	background: transparent;
+	cursor: pointer;
+	padding: 0;
+	line-height: 1;
+}
+
+.lifeui-token-suggestions {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	right: 0;
+	z-index: 10;
+	background-color: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	box-shadow: var(--shadow-s);
+	max-height: 200px;
+	overflow-y: auto;
+	margin-top: var(--size-4-1, 4px);
+}
+
+.lifeui-token-suggestion {
+	padding: var(--size-4-1, 4px) var(--size-4-2, 8px);
+	cursor: pointer;
+}
+
+.lifeui-token-suggestion:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+.lifeui-token-empty {
+	padding: var(--size-4-2, 8px);
+}
