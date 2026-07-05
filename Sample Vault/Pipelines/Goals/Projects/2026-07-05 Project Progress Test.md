@@ -1,5 +1,17 @@
 ---
+aliases:
+  - Project Progress Test
 object: project
+subtitle: Because
+timespan: 2026-Q3
+due: 2026-07-10
+scheduled: 2026-07-06
+start: 2026-07-05
+done: 2026-07-05
+cancelled: ""
+created: 2026-07-04
+parent: "[[2026-07-05 Auto KR Test]]"
+status: prepared
 ---
 
 # Project Progress (Task Count)

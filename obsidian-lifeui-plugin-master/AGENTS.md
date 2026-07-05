@@ -66,12 +66,14 @@ Usage notes:
 
 ## Project Overview
 
-- **Type**: Obsidian Plugin (template / starter)
-- **Purpose**: AI-assisted sample plugin template ("Plus" edition) demonstrating Obsidian plugin fundamentals with integrated AI agent tooling, ESLint 9, and a `.ref`-based reference management system
-- **Status**: Template / starter project — not a production plugin with end-user features
+- **Type**: Obsidian Plugin (production)
+- **Purpose**: LifeUI — replaces Dataview, QuickAdd, Kanban, Templater, and MetaEdit with a single native Obsidian plugin providing interactive kanban boards, progress bars, and OKR note creation commands for a full Area → Objective → Key Result → Project workflow
+- **Status**: Active development — P0 codeblocks (`lifeui-kanban`, `lifeui-progress`) implemented; P1 creation commands and settings tab pending
 - **Key Features**:
-  - Ribbon icon, modal, and settings tab as baseline Obsidian API examples
-  - OpenSkills `.agent/skills/` system for context-aware AI assistance
+  - `lifeui-kanban` codeblock: Goals board (Area columns) + status-based boards (6 fixed lanes in 3 stacked groups) driven by host note's `object` property
+  - `lifeui-progress` codeblock: manual KR (up/down), auto KR (task rollup), Objective (KR count), Project (task count)
+  - Shared note-level debounced listener registry (`NoteListenerRegistry`) — one listener per host note, shared across all codeblocks in that note
+  - SortableJS drag-and-drop with mobile `forceFallback` and edge-scroll support
   - ESLint 9 with `obsidianmd.configs.recommended` (exact parity with Obsidian Review Bot)
   - `.ref/` folder architecture (gitignored symlinks to central reference repos)
   - `src/utils/settings-compat.ts` — backward-compatible `SettingGroup` wrapper using `requireApiVersion('1.11.0')`
@@ -79,15 +81,22 @@ Usage notes:
 ## Architecture
 
 - **Primary Stack**: TypeScript, esbuild, ESLint 9
-- **Key Directories**: `src/` (plugin code), `scripts/` (build/lint helpers), `.agent/skills/` (AI skills), `.ref/` (reference symlinks, gitignored)
+- **Key Directories**: `src/kanban/` (kanban codeblock), `src/progress/` (progress codeblock), `src/commands/` (creation commands — pending), `src/utils/` (shared utilities), `scripts/` (build/lint helpers), `.agent/skills/` (AI skills), `.ref/` (reference symlinks, gitignored)
 - **Entry Point**: `src/main.ts` → compiled to `main.js` in root
 - **Settings Pattern**: `src/settings.ts` contains both the `LifeUIPluginSettings` interface and `LifeUISettingTab` class; uses `createSettingsGroup()` from `src/utils/settings-compat.ts` for `SettingGroup` API 1.11.0+ support with fallback
+- **Shared Utils**: `src/utils/fm-str.ts` — canonical `fmStr()` helper (no local duplicates); `src/utils/parent-resolver.ts` — wikilink resolution + child note queries; `src/utils/note-listener.ts` — shared debounced listener registry; `src/utils/settings-compat.ts` — `SettingGroup` compat wrapper
+- **CSS**: Single stylesheet at `styles.css` in root — all classes prefixed `lifeui-`, Obsidian native CSS variables only, no inline styles in TS
+- **Drag library**: SortableJS (locked after spike — proven desktop + mobile touch support inside codeblock renderer)
+- **OKR data model**: Note type identified by `object` YAML property; parent links via `[[basename]]` wikilinks; status stored lowercase; `aliases[0]` used as display name
 
 ## Project-Specific Conventions
 
 - **Settings grouping**: Always use `createSettingsGroup(containerEl)` (no heading for first group) instead of `new Setting(containerEl)` directly
 - **Naming**: Classes use PascalCase; plugin class is `LifeUIPlugin`; settings interface is `LifeUIPluginSettings`
 - **Imports**: All Obsidian API imports from `'obsidian'`; internal imports use relative paths
+- **Frontmatter helpers**: Always use `fmStr()` from `src/utils/fm-str.ts` to safely coerce unknown frontmatter values to string — never duplicate this helper locally
+- **CSS**: All classes must be prefixed `lifeui-`; no `!important`; no inline styles in TypeScript (use `el.addClass()` / `el.createDiv({ cls: '...' })`); no global Obsidian selector overrides; no duplicate selectors
+- **Unused params**: Prefix unused codeblock processor parameters with `_` (e.g., `_source`)
 
 ## Maintenance Tasks
 

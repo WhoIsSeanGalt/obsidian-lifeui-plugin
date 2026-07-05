@@ -5,11 +5,11 @@ This index contains all the progress bar test scenarios. Each test is in a separ
 ## Test Scenarios
 
 ### ✅ Working Cases
-- [[Manual KR Up Test]] - Manual key result with up direction
-- [[Manual KR Down Test]] - Manual key result with down direction  
-- [[Auto KR Test]] - Auto key result (task rollup placeholder)
-- [[Objective Progress Test]] - Objective progress (KR status count)
-- [[Project Progress Test]] - Project progress (task count placeholder)
+- [[2026-07-05 Manual KR Up Test]] - Manual key result with up direction
+- [[2026-07-05 Manual KR Down Test]] - Manual key result with down direction  
+- [[2026-07-05 Auto KR Test]] - Auto key result (task rollup placeholder)
+- [[2026-07-04 Objective Progress Test]] - Objective progress (KR status count)
+- [[2026-07-05 Project Progress Test]] - Project progress (task count placeholder)
 
 ### ❌ Error Cases
 - [[Area Progress Test]] - Should show error (areas not supported)
