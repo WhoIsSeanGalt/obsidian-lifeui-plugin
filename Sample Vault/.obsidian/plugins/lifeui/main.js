@@ -27,7 +27,7 @@ __export(main_exports, {
   default: () => LifeUIPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian12 = require("obsidian");
+var import_obsidian14 = require("obsidian");
 
 // src/settings.ts
 var import_obsidian2 = require("obsidian");
@@ -3442,9 +3442,10 @@ var WizardModal = class extends import_obsidian5.Modal {
     this.contentEl.addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;
       const target = e.target;
-      if (target.tagName === "BUTTON" || target.classList.contains("lifeui-token-input")) return;
-      e.preventDefault();
-      this.goNext();
+      if (target.tagName === "INPUT" || target.tagName === "SELECT") {
+        e.preventDefault();
+        this.goNext();
+      }
     });
     this.contentEl.addEventListener("input", () => this.updateCreateButton());
     this.contentEl.addEventListener("change", () => this.updateCreateButton());
@@ -3481,6 +3482,14 @@ var WizardModal = class extends import_obsidian5.Modal {
     step.render(this.stepContainer, this.data, (patch) => {
       this.data = { ...this.data, ...patch };
     }, this);
+    this.stepContainer.querySelectorAll("input:not(.lifeui-token-input), select").forEach((el) => {
+      el.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.goNext();
+      });
+    });
   }
   goNext() {
     const step = this.steps[this.currentIndex];
@@ -3689,10 +3698,6 @@ async function applyFrontMatter(plugin, file, properties) {
     }
   });
 }
-function isValidDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  return window.moment(value, "YYYY-MM-DD", true).isValid();
-}
 function openNote(plugin, file) {
   void plugin.app.workspace.openLinkText(file.basename, "", false);
 }
@@ -3767,7 +3772,250 @@ function validateAreaName(plugin, name) {
 }
 
 // src/commands/create-key-result.ts
+var import_obsidian9 = require("obsidian");
+
+// src/commands/date-picker.ts
 var import_obsidian8 = require("obsidian");
+function renderDatePicker(container, label, value, onChange) {
+  const setting = new import_obsidian8.Setting(container).setName(label);
+  setting.controlEl.empty();
+  const input = setting.controlEl.createEl("input", { cls: "lifeui-date-input" });
+  input.type = "date";
+  if (value) input.value = value;
+  input.addEventListener("change", () => onChange(input.value));
+}
+
+// src/commands/timespan-picker.ts
+var YEAR_BACK = 1;
+var YEAR_FORWARD = 3;
+var MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December"
+];
+function isoWeekNumber(date) {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayOfWeek = d.getUTCDay() === 0 ? 7 : d.getUTCDay();
+  d.setUTCDate(d.getUTCDate() + 4 - dayOfWeek);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil(((d.getTime() - yearStart.getTime()) / 864e5 + 1) / 7);
+}
+function isoWeekYear(date) {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayOfWeek = d.getUTCDay() === 0 ? 7 : d.getUTCDay();
+  d.setUTCDate(d.getUTCDate() + 4 - dayOfWeek);
+  return d.getUTCFullYear();
+}
+function isoWeekForMonthWeek(year, monthIndex, weekIndex) {
+  const firstOfMonth = new Date(Date.UTC(year, monthIndex, 1));
+  const dow = firstOfMonth.getUTCDay() === 0 ? 7 : firstOfMonth.getUTCDay();
+  const daysUntilMonday = dow === 1 ? 0 : 8 - dow;
+  const firstMonday = new Date(Date.UTC(year, monthIndex, 1 + daysUntilMonday));
+  const monday = new Date(firstMonday);
+  monday.setUTCDate(firstMonday.getUTCDate() + (weekIndex - 1) * 7);
+  if (monday.getUTCMonth() !== monthIndex) return null;
+  return isoWeekNumber(monday);
+}
+function isoWeekYearForMonthWeek(year, monthIndex, weekIndex) {
+  const firstOfMonth = new Date(Date.UTC(year, monthIndex, 1));
+  const dow = firstOfMonth.getUTCDay() === 0 ? 7 : firstOfMonth.getUTCDay();
+  const daysUntilMonday = dow === 1 ? 0 : 8 - dow;
+  const firstMonday = new Date(Date.UTC(year, monthIndex, 1 + daysUntilMonday));
+  const monday = new Date(firstMonday);
+  monday.setUTCDate(firstMonday.getUTCDate() + (weekIndex - 1) * 7);
+  return isoWeekYear(monday);
+}
+function fmtIsoWeek(weekYear, week) {
+  return `${weekYear}-W${String(week).padStart(2, "0")}`;
+}
+function deriveTimespanValue(state) {
+  switch (state.granularity) {
+    case "none":
+      return "";
+    case "yearly":
+      return String(state.year);
+    case "quarterly":
+      return `${state.year}-Q${state.quarter}`;
+    case "monthly": {
+      const mm = String(state.month + 1).padStart(2, "0");
+      return `${state.year}-${mm}`;
+    }
+    case "weekly": {
+      if (state.week === 0) return "";
+      const weekYear = isoWeekYearForMonthWeek(state.year, state.month, state.week);
+      const isoWeek = isoWeekForMonthWeek(state.year, state.month, state.week);
+      if (isoWeek === null) return "";
+      return fmtIsoWeek(weekYear, isoWeek);
+    }
+  }
+}
+function parseTimespanValue(value, now) {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  if (!value) {
+    return { granularity: "none", year, quarter: 1, month, week: 1 };
+  }
+  if (/^\d{4}$/.test(value)) {
+    return { granularity: "yearly", year: parseInt(value, 10), quarter: 1, month, week: 1 };
+  }
+  const qMatch = value.match(/^(\d{4})-Q([1-4])$/);
+  if (qMatch) {
+    return { granularity: "quarterly", year: parseInt(qMatch[1], 10), quarter: parseInt(qMatch[2], 10), month, week: 1 };
+  }
+  const mMatch = value.match(/^(\d{4})-(\d{2})$/);
+  if (mMatch) {
+    return { granularity: "monthly", year: parseInt(mMatch[1], 10), quarter: 1, month: parseInt(mMatch[2], 10) - 1, week: 1 };
+  }
+  const wMatch = value.match(/^(\d{4})-W(\d{2})$/);
+  if (wMatch) {
+    const isoY = parseInt(wMatch[1], 10);
+    const isoW = parseInt(wMatch[2], 10);
+    for (let mi = 0; mi < 12; mi++) {
+      for (let wi = 1; wi <= 5; wi++) {
+        const resolvedWeek = isoWeekForMonthWeek(isoY, mi, wi);
+        const resolvedWeekYear = isoWeekYearForMonthWeek(isoY, mi, wi);
+        if (resolvedWeek === isoW && resolvedWeekYear === isoY) {
+          return { granularity: "weekly", year: isoY, quarter: 1, month: mi, week: wi };
+        }
+      }
+    }
+    return { granularity: "weekly", year: isoY, quarter: 1, month, week: 1 };
+  }
+  return { granularity: "none", year, quarter: 1, month, week: 1 };
+}
+function renderTimespanPicker(container, value, onChange) {
+  const now = /* @__PURE__ */ new Date();
+  const currentYear = now.getFullYear();
+  let state = parseTimespanValue(value, now);
+  const wrapper = container.createDiv({ cls: "lifeui-timespan-picker" });
+  const granularityRow = wrapper.createDiv({ cls: "lifeui-timespan-row" });
+  granularityRow.createEl("label", { cls: "lifeui-timespan-label", text: "Timespan" });
+  const granularitySelect = granularityRow.createEl("select", { cls: "lifeui-timespan-select dropdown" });
+  const granularityOptions = [
+    ["none", "\u2014 None \u2014"],
+    ["yearly", "Yearly"],
+    ["quarterly", "Quarterly"],
+    ["monthly", "Monthly"],
+    ["weekly", "Weekly"]
+  ];
+  for (const [val, label] of granularityOptions) {
+    const opt = granularitySelect.createEl("option", { value: val, text: label });
+    if (state.granularity === val) opt.selected = true;
+  }
+  const subContainer = wrapper.createDiv({ cls: "lifeui-timespan-subpickers" });
+  const helperEl = wrapper.createDiv({ cls: "lifeui-timespan-helper" });
+  function buildYearOptions(select, selectedYear) {
+    select.empty();
+    for (let y = currentYear - YEAR_BACK; y <= currentYear + YEAR_FORWARD; y++) {
+      const opt = select.createEl("option", { value: String(y), text: String(y) });
+      if (y === selectedYear) opt.selected = true;
+    }
+  }
+  function renderSubpickers() {
+    subContainer.empty();
+    helperEl.textContent = "";
+    helperEl.classList.remove("lifeui-timespan-helper--visible");
+    if (state.granularity === "none") return;
+    const yearRow = subContainer.createDiv({ cls: "lifeui-timespan-row lifeui-timespan-row--sub" });
+    yearRow.createEl("label", { cls: "lifeui-timespan-label", text: "Year" });
+    const yearSelect = yearRow.createEl("select", { cls: "lifeui-timespan-select dropdown" });
+    buildYearOptions(yearSelect, state.year);
+    yearSelect.addEventListener("change", () => {
+      state = { ...state, year: parseInt(yearSelect.value, 10), week: 1 };
+      renderSubpickers();
+      emitChange();
+    });
+    if (state.granularity === "quarterly") {
+      const qRow = subContainer.createDiv({ cls: "lifeui-timespan-row lifeui-timespan-row--sub" });
+      qRow.createEl("label", { cls: "lifeui-timespan-label", text: "Quarter" });
+      const qSelect = qRow.createEl("select", { cls: "lifeui-timespan-select dropdown" });
+      for (let q = 1; q <= 4; q++) {
+        const opt = qSelect.createEl("option", { value: String(q), text: `Q${q}` });
+        if (q === state.quarter) opt.selected = true;
+      }
+      qSelect.addEventListener("change", () => {
+        state = { ...state, quarter: parseInt(qSelect.value, 10) };
+        updateHelper();
+        emitChange();
+      });
+    }
+    if (state.granularity === "monthly" || state.granularity === "weekly") {
+      const mRow = subContainer.createDiv({ cls: "lifeui-timespan-row lifeui-timespan-row--sub" });
+      mRow.createEl("label", { cls: "lifeui-timespan-label", text: "Month" });
+      const mSelect = mRow.createEl("select", { cls: "lifeui-timespan-select dropdown" });
+      for (let mi = 0; mi < 12; mi++) {
+        const opt = mSelect.createEl("option", { value: String(mi), text: MONTHS[mi] });
+        if (mi === state.month) opt.selected = true;
+      }
+      mSelect.addEventListener("change", () => {
+        state = { ...state, month: parseInt(mSelect.value, 10), week: 1 };
+        if (state.granularity === "weekly") renderSubpickers();
+        else updateHelper();
+        emitChange();
+      });
+    }
+    if (state.granularity === "weekly") {
+      renderWeekDropdown(subContainer);
+    }
+    updateHelper();
+  }
+  function renderWeekDropdown(parent) {
+    const wRow = parent.createDiv({ cls: "lifeui-timespan-row lifeui-timespan-row--sub" });
+    wRow.createEl("label", { cls: "lifeui-timespan-label", text: "Week" });
+    const wSelect = wRow.createEl("select", { cls: "lifeui-timespan-select dropdown" });
+    let hasOptions = false;
+    for (let wi = 1; wi <= 5; wi++) {
+      const isoWeek = isoWeekForMonthWeek(state.year, state.month, wi);
+      if (isoWeek === null) break;
+      const weekYear = isoWeekYearForMonthWeek(state.year, state.month, wi);
+      const isoStr = fmtIsoWeek(weekYear, isoWeek);
+      const opt = wSelect.createEl("option", { value: String(wi), text: `W${wi} \u2192 ${isoStr}` });
+      if (wi === state.week) opt.selected = true;
+      hasOptions = true;
+    }
+    if (!hasOptions) {
+      wSelect.createEl("option", { value: "1", text: "W1" });
+    }
+    wSelect.addEventListener("change", () => {
+      state = { ...state, week: parseInt(wSelect.value, 10) };
+      updateHelper();
+      emitChange();
+    });
+  }
+  function updateHelper() {
+    const stored = deriveTimespanValue(state);
+    if (stored) {
+      helperEl.textContent = stored;
+      helperEl.classList.add("lifeui-timespan-helper--visible");
+    } else {
+      helperEl.textContent = "";
+      helperEl.classList.remove("lifeui-timespan-helper--visible");
+    }
+  }
+  function emitChange() {
+    onChange(deriveTimespanValue(state));
+  }
+  granularitySelect.addEventListener("change", () => {
+    const newGranularity = granularitySelect.value;
+    state = { ...state, granularity: newGranularity, week: 1 };
+    if (newGranularity === "quarterly" && state.quarter < 1) state = { ...state, quarter: 1 };
+    renderSubpickers();
+    emitChange();
+  });
+  renderSubpickers();
+  if (value) emitChange();
+}
+
+// src/commands/create-key-result.ts
 function createKeyResultCommand(plugin) {
   const initialData = {
     name: "",
@@ -3787,7 +4035,7 @@ function createKeyResultCommand(plugin) {
       id: "name",
       required: true,
       render: (container, data, updateData) => {
-        new import_obsidian8.Setting(container).setName("Name*").setDesc("Required").addText((text) => {
+        new import_obsidian9.Setting(container).setName("Name*").setDesc("Required").addText((text) => {
           text.setValue(data.name).onChange((value) => updateData({ name: value }));
           text.inputEl.focus();
         });
@@ -3799,7 +4047,7 @@ function createKeyResultCommand(plugin) {
       id: "tracking",
       required: true,
       render: (container, data, updateData, wizard) => {
-        new import_obsidian8.Setting(container).setClass("lifeui-kr-tracking-toggle").setName("Auto tracking").addToggle((toggle) => {
+        new import_obsidian9.Setting(container).setClass("lifeui-kr-tracking-toggle").setName("Auto tracking").addToggle((toggle) => {
           toggle.setValue(data.tracking === "auto");
           toggle.onChange((value) => {
             const tracking = value ? "auto" : "manual";
@@ -3818,10 +4066,10 @@ function createKeyResultCommand(plugin) {
       id: "timetable",
       required: false,
       render: (container, data, updateData) => {
-        renderDateField(container, "Timespan", data.timespan, (value) => updateData({ timespan: value }));
-        renderDateField(container, "Due", data.due, (value) => updateData({ due: value }), true);
-        renderDateField(container, "Scheduled", data.scheduled, (value) => updateData({ scheduled: value }), true);
-        renderDateField(container, "Start", data.start, (value) => updateData({ start: value }), true);
+        renderTimespanPicker(container, data.timespan, (value) => updateData({ timespan: value }));
+        renderDatePicker(container, "Due", data.due, (value) => updateData({ due: value }));
+        renderDatePicker(container, "Scheduled", data.scheduled, (value) => updateData({ scheduled: value }));
+        renderDatePicker(container, "Start", data.start, (value) => updateData({ start: value }));
       },
       validate: (data) => validateDates(data),
       hasInput: (data) => [data.timespan, data.due, data.scheduled, data.start].some((v) => v.trim().length > 0)
@@ -3831,7 +4079,7 @@ function createKeyResultCommand(plugin) {
       required: false,
       render: (container, data, updateData) => {
         const candidates = findParentCandidates(plugin, "objective", plugin.settings.objectivesFolder);
-        new import_obsidian8.Setting(container).setClass("lifeui-wizard-no-border").setName("Related Objective").addDropdown((dropdown) => {
+        new import_obsidian9.Setting(container).setClass("lifeui-wizard-no-border").setName("Related Objective").addDropdown((dropdown) => {
           dropdown.addOption("", "None");
           for (const f of candidates) {
             dropdown.addOption(f.path, getDisplayName2(plugin, f));
@@ -3839,7 +4087,7 @@ function createKeyResultCommand(plugin) {
           if (data.objective) dropdown.setValue(data.objective.path);
           dropdown.onChange((value) => {
             const file = value ? plugin.app.vault.getAbstractFileByPath(value) : null;
-            updateData({ objective: file instanceof import_obsidian8.TFile ? file : null });
+            updateData({ objective: file instanceof import_obsidian9.TFile ? file : null });
           });
           if (data.objective) dropdown.setValue(data.objective.path);
         });
@@ -3865,7 +4113,7 @@ function createKeyResultCommand(plugin) {
   new WizardModal(plugin.app, plugin, "Create Key Result", steps, initialData, async (data) => {
     const plainName = data.name.trim();
     const fileName = `${getDatePrefix()}${plainName}.md`;
-    const folderPath = (0, import_obsidian8.normalizePath)(plugin.settings.keyResultsFolder);
+    const folderPath = (0, import_obsidian9.normalizePath)(plugin.settings.keyResultsFolder);
     const isManual = data.tracking === "manual";
     const targetNum = isManual ? Number(data.target) : 0;
     const progressNum = isManual ? Number(data.progress) : 0;
@@ -3931,21 +4179,21 @@ function renderTrackingDetails(container, data, updateData) {
   Array.from(existing).forEach((el) => el.remove());
   if (data.tracking !== "manual") return;
   const wrapper = container.createDiv({ cls: "lifeui-kr-manual-controls" });
-  new import_obsidian8.Setting(wrapper).setName("Direction").addDropdown((dropdown) => {
+  new import_obsidian9.Setting(wrapper).setName("Direction").addDropdown((dropdown) => {
     dropdown.addOption("up", "Up");
     dropdown.addOption("down", "Down");
     dropdown.setValue(data.direction);
     dropdown.onChange((value) => updateData({ direction: value }));
   });
-  new import_obsidian8.Setting(wrapper).setName("Target").addText((text) => text.setValue(data.target).onChange((value) => updateData({ target: value })));
-  new import_obsidian8.Setting(wrapper).setName("Progress").addText((text) => text.setValue(data.progress).onChange((value) => updateData({ progress: value })));
+  new import_obsidian9.Setting(wrapper).setName("Target").addText((text) => text.setValue(data.target).onChange((value) => updateData({ target: value })));
+  new import_obsidian9.Setting(wrapper).setName("Progress").addText((text) => text.setValue(data.progress).onChange((value) => updateData({ progress: value })));
 }
 function validateKeyResultName(plugin, name) {
   const trimmed = name.trim();
   if (!trimmed) return "Name is required.";
   const fileName = `${getDatePrefix()}${trimmed}.md`;
-  const folderPath = (0, import_obsidian8.normalizePath)(plugin.settings.keyResultsFolder);
-  const fullPath = (0, import_obsidian8.normalizePath)(`${folderPath}/${fileName}`);
+  const folderPath = (0, import_obsidian9.normalizePath)(plugin.settings.keyResultsFolder);
+  const fullPath = (0, import_obsidian9.normalizePath)(`${folderPath}/${fileName}`);
   if (plugin.app.vault.getAbstractFileByPath(fullPath)) {
     return `A file named "${fileName}" already exists in ${folderPath}.`;
   }
@@ -3961,28 +4209,12 @@ function validateTracking(data) {
   }
   return null;
 }
-function validateDates(data) {
-  const entries = [
-    ["Due", data.due],
-    ["Scheduled", data.scheduled],
-    ["Start", data.start]
-  ];
-  for (const [label, value] of entries) {
-    if (value.trim() && !isValidDate(value)) {
-      return `${label} must be a valid date in YYYY-MM-DD format.`;
-    }
-  }
+function validateDates(_data) {
   return null;
-}
-function renderDateField(container, label, value, onChange, isDate = false) {
-  new import_obsidian8.Setting(container).setName(label).addText((text) => {
-    text.setValue(value).onChange(onChange);
-    if (isDate) text.setPlaceholder("YYYY-MM-DD");
-  });
 }
 
 // src/commands/create-objective.ts
-var import_obsidian9 = require("obsidian");
+var import_obsidian10 = require("obsidian");
 function createObjectiveCommand(plugin) {
   const initialData = {
     name: "",
@@ -3999,11 +4231,11 @@ function createObjectiveCommand(plugin) {
       id: "name",
       required: true,
       render: (container, data, updateData) => {
-        new import_obsidian9.Setting(container).setName("Name*").setDesc("Required").addText((text) => {
+        new import_obsidian10.Setting(container).setName("Name*").setDesc("Required").addText((text) => {
           text.setValue(data.name).onChange((value) => updateData({ name: value }));
           text.inputEl.focus();
         });
-        new import_obsidian9.Setting(container).setName("Reason").setDesc("Why this objective matters").addText((text) => text.setValue(data.reason).onChange((value) => updateData({ reason: value })));
+        new import_obsidian10.Setting(container).setName("Reason").setDesc("Why this objective matters").addText((text) => text.setValue(data.reason).onChange((value) => updateData({ reason: value })));
       },
       validate: (data) => validateObjectiveName(plugin, data.name),
       hasInput: (data) => data.name.trim().length > 0 || data.reason.trim().length > 0
@@ -4012,10 +4244,10 @@ function createObjectiveCommand(plugin) {
       id: "timetable",
       required: false,
       render: (container, data, updateData) => {
-        renderDateField2(container, "Timespan", data.timespan, (value) => updateData({ timespan: value }));
-        renderDateField2(container, "Due", data.due, (value) => updateData({ due: value }), true);
-        renderDateField2(container, "Scheduled", data.scheduled, (value) => updateData({ scheduled: value }), true);
-        renderDateField2(container, "Start", data.start, (value) => updateData({ start: value }), true);
+        renderTimespanPicker(container, data.timespan, (value) => updateData({ timespan: value }));
+        renderDatePicker(container, "Due", data.due, (value) => updateData({ due: value }));
+        renderDatePicker(container, "Scheduled", data.scheduled, (value) => updateData({ scheduled: value }));
+        renderDatePicker(container, "Start", data.start, (value) => updateData({ start: value }));
       },
       validate: (data) => validateDates2(data),
       hasInput: (data) => [data.timespan, data.due, data.scheduled, data.start].some((v) => v.trim().length > 0)
@@ -4025,7 +4257,7 @@ function createObjectiveCommand(plugin) {
       required: false,
       render: (container, data, updateData) => {
         const candidates = findParentCandidates(plugin, "area", plugin.settings.areasFolder);
-        new import_obsidian9.Setting(container).setClass("lifeui-wizard-no-border").setName("Related Area").addDropdown((dropdown) => {
+        new import_obsidian10.Setting(container).setClass("lifeui-wizard-no-border").setName("Related Area").addDropdown((dropdown) => {
           dropdown.addOption("", "None");
           for (const f of candidates) {
             dropdown.addOption(f.path, getDisplayName2(plugin, f));
@@ -4057,7 +4289,7 @@ function createObjectiveCommand(plugin) {
   new WizardModal(plugin.app, plugin, "Create Objective", steps, initialData, async (data) => {
     const plainName = data.name.trim();
     const fileName = `${getDatePrefix()}${plainName}.md`;
-    const folderPath = (0, import_obsidian9.normalizePath)(plugin.settings.objectivesFolder);
+    const folderPath = (0, import_obsidian10.normalizePath)(plugin.settings.objectivesFolder);
     const file = await createNoteFromTemplateOrInline(plugin, {
       folderPath,
       fileName,
@@ -4103,35 +4335,19 @@ function validateObjectiveName(plugin, name) {
   const trimmed = name.trim();
   if (!trimmed) return "Name is required.";
   const fileName = `${getDatePrefix()}${trimmed}.md`;
-  const folderPath = (0, import_obsidian9.normalizePath)(plugin.settings.objectivesFolder);
-  const fullPath = (0, import_obsidian9.normalizePath)(`${folderPath}/${fileName}`);
+  const folderPath = (0, import_obsidian10.normalizePath)(plugin.settings.objectivesFolder);
+  const fullPath = (0, import_obsidian10.normalizePath)(`${folderPath}/${fileName}`);
   if (plugin.app.vault.getAbstractFileByPath(fullPath)) {
     return `A file named "${fileName}" already exists in ${folderPath}.`;
   }
   return null;
 }
-function validateDates2(data) {
-  const entries = [
-    ["Due", data.due],
-    ["Scheduled", data.scheduled],
-    ["Start", data.start]
-  ];
-  for (const [label, value] of entries) {
-    if (value.trim() && !isValidDate(value)) {
-      return `${label} must be a valid date in YYYY-MM-DD format.`;
-    }
-  }
+function validateDates2(_data) {
   return null;
-}
-function renderDateField2(container, label, value, onChange, isDate = false) {
-  new import_obsidian9.Setting(container).setName(label).addText((text) => {
-    text.setValue(value).onChange(onChange);
-    if (isDate) text.setPlaceholder("YYYY-MM-DD");
-  });
 }
 
 // src/commands/create-project.ts
-var import_obsidian10 = require("obsidian");
+var import_obsidian11 = require("obsidian");
 function createProjectCommand(plugin) {
   const initialData = {
     name: "",
@@ -4147,11 +4363,11 @@ function createProjectCommand(plugin) {
       id: "name",
       required: true,
       render: (container, data, updateData) => {
-        new import_obsidian10.Setting(container).setName("Name*").setDesc("Required").addText((text) => {
+        new import_obsidian11.Setting(container).setName("Name*").setDesc("Required").addText((text) => {
           text.setValue(data.name).onChange((value) => updateData({ name: value }));
           text.inputEl.focus();
         });
-        new import_obsidian10.Setting(container).setName("Subtitle").setDesc("How this project will be accomplished").addText((text) => text.setValue(data.subtitle).onChange((value) => updateData({ subtitle: value })));
+        new import_obsidian11.Setting(container).setName("Subtitle").setDesc("How this project will be accomplished").addText((text) => text.setValue(data.subtitle).onChange((value) => updateData({ subtitle: value })));
       },
       validate: (data) => validateProjectName(plugin, data.name),
       hasInput: (data) => data.name.trim().length > 0 || data.subtitle.trim().length > 0
@@ -4160,10 +4376,10 @@ function createProjectCommand(plugin) {
       id: "timetable",
       required: false,
       render: (container, data, updateData) => {
-        renderDateField3(container, "Timespan", data.timespan, (value) => updateData({ timespan: value }));
-        renderDateField3(container, "Due", data.due, (value) => updateData({ due: value }), true);
-        renderDateField3(container, "Scheduled", data.scheduled, (value) => updateData({ scheduled: value }), true);
-        renderDateField3(container, "Start", data.start, (value) => updateData({ start: value }), true);
+        renderTimespanPicker(container, data.timespan, (value) => updateData({ timespan: value }));
+        renderDatePicker(container, "Due", data.due, (value) => updateData({ due: value }));
+        renderDatePicker(container, "Scheduled", data.scheduled, (value) => updateData({ scheduled: value }));
+        renderDatePicker(container, "Start", data.start, (value) => updateData({ start: value }));
       },
       validate: (data) => validateDates3(data),
       hasInput: (data) => [data.timespan, data.due, data.scheduled, data.start].some((v) => v.trim().length > 0)
@@ -4173,7 +4389,7 @@ function createProjectCommand(plugin) {
       required: false,
       render: (container, data, updateData) => {
         const candidates = findParentCandidates(plugin, "key-result", plugin.settings.keyResultsFolder);
-        new import_obsidian10.Setting(container).setClass("lifeui-wizard-no-border").setName("Related Key Result").addDropdown((dropdown) => {
+        new import_obsidian11.Setting(container).setClass("lifeui-wizard-no-border").setName("Related Key Result").addDropdown((dropdown) => {
           dropdown.addOption("", "None");
           for (const f of candidates) {
             dropdown.addOption(f.path, getDisplayName2(plugin, f));
@@ -4190,7 +4406,7 @@ function createProjectCommand(plugin) {
   new WizardModal(plugin.app, plugin, "Create Project", steps, initialData, async (data) => {
     const plainName = data.name.trim();
     const fileName = `${getDatePrefix()}${plainName}.md`;
-    const folderPath = (0, import_obsidian10.normalizePath)(plugin.settings.projectsFolder);
+    const folderPath = (0, import_obsidian11.normalizePath)(plugin.settings.projectsFolder);
     const file = await createNoteFromTemplateOrInline(plugin, {
       folderPath,
       fileName,
@@ -4233,39 +4449,23 @@ function validateProjectName(plugin, name) {
   const trimmed = name.trim();
   if (!trimmed) return "Name is required.";
   const fileName = `${getDatePrefix()}${trimmed}.md`;
-  const folderPath = (0, import_obsidian10.normalizePath)(plugin.settings.projectsFolder);
-  const fullPath = (0, import_obsidian10.normalizePath)(`${folderPath}/${fileName}`);
+  const folderPath = (0, import_obsidian11.normalizePath)(plugin.settings.projectsFolder);
+  const fullPath = (0, import_obsidian11.normalizePath)(`${folderPath}/${fileName}`);
   if (plugin.app.vault.getAbstractFileByPath(fullPath)) {
     return `A file named "${fileName}" already exists in ${folderPath}.`;
   }
   return null;
 }
-function validateDates3(data) {
-  const entries = [
-    ["Due", data.due],
-    ["Scheduled", data.scheduled],
-    ["Start", data.start]
-  ];
-  for (const [label, value] of entries) {
-    if (value.trim() && !isValidDate(value)) {
-      return `${label} must be a valid date in YYYY-MM-DD format.`;
-    }
-  }
+function validateDates3(_data) {
   return null;
-}
-function renderDateField3(container, label, value, onChange, isDate = false) {
-  new import_obsidian10.Setting(container).setName(label).addText((text) => {
-    text.setValue(value).onChange(onChange);
-    if (isDate) text.setPlaceholder("YYYY-MM-DD");
-  });
 }
 
 // src/commands/create-goals.ts
-var import_obsidian11 = require("obsidian");
+var import_obsidian12 = require("obsidian");
 async function createOrOpenGoals(plugin) {
-  const goalsPath = (0, import_obsidian11.normalizePath)(plugin.settings.goalsFile);
+  const goalsPath = (0, import_obsidian12.normalizePath)(plugin.settings.goalsFile);
   const file = plugin.app.vault.getAbstractFileByPath(goalsPath);
-  if (file instanceof import_obsidian11.TFile) {
+  if (file instanceof import_obsidian12.TFile) {
     await handleExistingGoals(plugin, file);
     return;
   }
@@ -4323,7 +4523,7 @@ async function handleExistingGoals(plugin, file) {
     openNote(plugin, file);
   }).open();
 }
-var GoalsRepairModal = class extends import_obsidian11.Modal {
+var GoalsRepairModal = class extends import_obsidian12.Modal {
   constructor(plugin, missing, onDecision) {
     super(plugin.app);
     this.onDecision = onDecision;
@@ -4377,14 +4577,125 @@ function registerCreationCommands(plugin) {
   });
 }
 
+// src/utils/rename-handler.ts
+var import_obsidian13 = require("obsidian");
+var DATE_PREFIX_RE = /^\d{4}-\d{2}-\d{2} /;
+function stripDatePrefix(basename) {
+  return basename.replace(DATE_PREFIX_RE, "");
+}
+var MANAGED_TYPES = ["area", "objective", "key-result", "project"];
+function isManagedType(value) {
+  return MANAGED_TYPES.includes(value);
+}
+function registerRenameHandler(plugin, getExpectedFolder) {
+  plugin.registerEvent(
+    plugin.app.vault.on("rename", (abstractFile, oldPath) => {
+      if (!(abstractFile instanceof import_obsidian13.TFile)) return;
+      void handleRename(plugin, abstractFile, oldPath, getExpectedFolder);
+    })
+  );
+}
+async function handleRename(plugin, renamedFile, oldPath, getExpectedFolder) {
+  var _a, _b, _c;
+  const oldBasename = (_b = (_a = oldPath.split("/").pop()) == null ? void 0 : _a.replace(/\.md$/, "")) != null ? _b : "";
+  const newBasename = renamedFile.basename;
+  if (oldBasename === newBasename) return;
+  const cache = plugin.app.metadataCache.getFileCache(renamedFile);
+  const objectType = fmStr((_c = cache == null ? void 0 : cache.frontmatter) == null ? void 0 : _c.object).toLowerCase();
+  if (!isManagedType(objectType)) return;
+  await updateChildParentLinks(plugin, renamedFile, oldBasename, newBasename, getExpectedFolder);
+  await updateAliases(plugin, renamedFile, oldBasename, newBasename, objectType);
+}
+async function updateChildParentLinks(plugin, renamedFile, oldBasename, newBasename, getExpectedFolder) {
+  var _a;
+  const allNotes = plugin.app.vault.getMarkdownFiles();
+  const ambiguous = [];
+  const toUpdate = [];
+  for (const note of allNotes) {
+    if (note.path === renamedFile.path) continue;
+    const nc = plugin.app.metadataCache.getFileCache(note);
+    const parentProp = fmStr((_a = nc == null ? void 0 : nc.frontmatter) == null ? void 0 : _a.parent);
+    if (!parentProp) continue;
+    const wikilinkMatch = parentProp.match(/\[\[([^\]|]+)(?:\|[^\]]+)?]]/);
+    if (!wikilinkMatch) continue;
+    const linkTarget = wikilinkMatch[1].trim();
+    if (linkTarget !== oldBasename) continue;
+    const resolved = plugin.app.metadataCache.getFirstLinkpathDest(linkTarget, note.path);
+    if (resolved == null) {
+      continue;
+    }
+    if (resolved.path !== renamedFile.path) {
+      const sameNameCandidates = allNotes.filter(
+        (f) => f.basename === oldBasename && f.path !== renamedFile.path
+      );
+      if (sameNameCandidates.length > 0) {
+        ambiguous.push(note.basename);
+      }
+      continue;
+    }
+    toUpdate.push(note);
+  }
+  if (ambiguous.length > 0) {
+    const msg = `LifeUI: could not automatically update parent links in: ${ambiguous.join(", ")} \u2014 duplicate basename '${oldBasename}' found. Please update parent properties manually.`;
+    new import_obsidian13.Notice(msg);
+    console.warn(msg);
+  }
+  for (const note of toUpdate) {
+    await plugin.app.fileManager.processFrontMatter(note, (fm) => {
+      var _a2;
+      const current = fmStr(fm["parent"]);
+      const displayMatch = current.match(/\[\[[^\]|]+(\|[^\]]+)?]]/);
+      const displaySuffix = (_a2 = displayMatch == null ? void 0 : displayMatch[1]) != null ? _a2 : "";
+      fm["parent"] = `[[${newBasename}${displaySuffix}]]`;
+    });
+  }
+}
+async function updateAliases(plugin, renamedFile, oldBasename, newBasename, objectType) {
+  if (objectType === "area") {
+    await plugin.app.fileManager.processFrontMatter(renamedFile, (fm) => {
+      const aliases = fm["aliases"];
+      if (!Array.isArray(aliases) || aliases.length === 0) return;
+      if (aliases[0] !== oldBasename) return;
+      aliases[0] = newBasename;
+    });
+    return;
+  }
+  const oldPlainName = stripDatePrefix(oldBasename);
+  const newPlainName = stripDatePrefix(newBasename);
+  if (oldPlainName === newPlainName) return;
+  await plugin.app.fileManager.processFrontMatter(renamedFile, (fm) => {
+    const aliases = fm["aliases"];
+    if (!Array.isArray(aliases) || aliases.length === 0) {
+      fm["aliases"] = [newPlainName];
+      return;
+    }
+    aliases[0] = newPlainName;
+  });
+}
+function makeGetExpectedFolder(settings) {
+  return (parentType) => {
+    switch (parentType) {
+      case "area":
+        return (0, import_obsidian13.normalizePath)(settings.areasFolder);
+      case "objective":
+        return (0, import_obsidian13.normalizePath)(settings.objectivesFolder);
+      case "key-result":
+        return (0, import_obsidian13.normalizePath)(settings.keyResultsFolder);
+      case "project":
+        return (0, import_obsidian13.normalizePath)(settings.projectsFolder);
+    }
+  };
+}
+
 // src/main.ts
-var LifeUIPlugin = class extends import_obsidian12.Plugin {
+var LifeUIPlugin = class extends import_obsidian14.Plugin {
   async onload() {
     await this.loadSettings();
     this.listenerRegistry = new NoteListenerRegistry(this.app);
     this.registerMarkdownCodeBlockProcessor("lifeui-progress", createProgressProcessor(this, this.listenerRegistry));
     this.registerMarkdownCodeBlockProcessor("lifeui-kanban", createKanbanProcessor(this, this.listenerRegistry));
     registerCreationCommands(this);
+    registerRenameHandler(this, makeGetExpectedFolder(this.settings));
     this.addSettingTab(new LifeUISettingTab(this.app, this));
   }
   onunload() {

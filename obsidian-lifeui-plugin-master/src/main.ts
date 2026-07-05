@@ -4,6 +4,7 @@ import { createProgressProcessor } from "./progress/progress-block";
 import { createKanbanProcessor } from "./kanban/kanban-block";
 import { NoteListenerRegistry } from "./utils/note-listener";
 import { registerCreationCommands } from "./commands";
+import { makeGetExpectedFolder, registerRenameHandler } from "./utils/rename-handler";
 
 export default class LifeUIPlugin extends Plugin {
 	settings: LifeUIPluginSettings;
@@ -22,6 +23,9 @@ export default class LifeUIPlugin extends Plugin {
 
 		// Register note creation commands
 		registerCreationCommands(this);
+
+		// Register rename handler to keep parent wikilinks in sync
+		registerRenameHandler(this, makeGetExpectedFolder(this.settings));
 
 		// This adds a settings tab so the user can configure various aspects of the plugin
 		this.addSettingTab(new LifeUISettingTab(this.app, this));

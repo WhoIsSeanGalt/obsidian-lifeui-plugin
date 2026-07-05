@@ -663,3 +663,58 @@ body.is-mobile .lifeui-kanban-card {
 .lifeui-token-empty {
 	padding: var(--size-4-2, 8px);
 }
+
+/* ── Native date picker input ──────────────────────────────────────── */
+
+.lifeui-date-input {
+	background: var(--background-modifier-form-field);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	color: var(--text-normal);
+	padding: var(--size-2-2, 4px) var(--size-2-3, 6px);
+	font-size: var(--font-ui-small);
+	width: auto;
+}
+
+/* ── Timespan cascading picker ─────────────────────────────────────── */
+
+.lifeui-timespan-picker {
+	width: fit-content;
+	margin-bottom: var(--size-4-3, 12px);
+}
+
+.lifeui-timespan-row {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-3, 12px);
+	margin-bottom: var(--size-4-2, 8px);
+	width: fit-content;
+}
+
+.lifeui-timespan-row--sub {
+	padding-left: var(--size-4-4, 16px);
+}
+
+.lifeui-timespan-label {
+	min-width: 72px;
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+	flex-shrink: 0;
+}
+
+.lifeui-timespan-select {
+	width: auto;
+}
+
+.lifeui-timespan-helper {
+	display: none;
+	font-size: var(--font-ui-small);
+	color: var(--color-accent);
+	padding-left: var(--size-4-4, 16px);
+	margin-top: calc(-1 * var(--size-4-1, 4px));
+	margin-bottom: var(--size-4-2, 8px);
+}
+
+.lifeui-timespan-helper--visible {
+	display: block;
+}

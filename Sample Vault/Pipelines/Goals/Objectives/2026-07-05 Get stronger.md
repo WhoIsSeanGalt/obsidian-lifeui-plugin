@@ -1,7 +1,7 @@
 ---
 aliases:
   - Get stronger
-object: objective
+object: objectives
 reason: To prevent injury
 timespan: 2026-Q3
 due: ""
@@ -10,7 +10,7 @@ start: ""
 done: ""
 cancelled: ""
 created: 2026-07-05
-parent: "[[Health]]"
+parent:
 status: unprocessed
 ---
 ```lifeui-progress

@@ -1,4 +1,6 @@
 import { normalizePath, Setting, TFile } from 'obsidian';
+import { renderDatePicker } from './date-picker';
+import { renderTimespanPicker } from './timespan-picker';
 import type LifeUIPlugin from '../main';
 import { WizardModal, type WizardStep } from './wizard-modal';
 import {
@@ -9,7 +11,6 @@ import {
 	getDatePrefix,
 	getDisplayName,
 	getToday,
-	isValidDate,
 	openNote,
 } from './note-creation';
 
@@ -58,10 +59,10 @@ export function createProjectCommand(plugin: LifeUIPlugin): void {
 			id: 'timetable',
 			required: false,
 			render: (container, data, updateData) => {
-				renderDateField(container, 'Timespan', data.timespan, (value) => updateData({ timespan: value }));
-				renderDateField(container, 'Due', data.due, (value) => updateData({ due: value }), true);
-				renderDateField(container, 'Scheduled', data.scheduled, (value) => updateData({ scheduled: value }), true);
-				renderDateField(container, 'Start', data.start, (value) => updateData({ start: value }), true);
+				renderTimespanPicker(container, data.timespan, (value) => updateData({ timespan: value }));
+				renderDatePicker(container, 'Due', data.due, (value) => updateData({ due: value }));
+				renderDatePicker(container, 'Scheduled', data.scheduled, (value) => updateData({ scheduled: value }));
+				renderDatePicker(container, 'Start', data.start, (value) => updateData({ start: value }));
 			},
 			validate: (data) => validateDates(data),
 			hasInput: (data) => [data.timespan, data.due, data.scheduled, data.start].some((v) => v.trim().length > 0),
@@ -142,29 +143,6 @@ function validateProjectName(plugin: LifeUIPlugin, name: string): string | null 
 	return null;
 }
 
-function validateDates(data: ProjectData): string | null {
-	const entries: Array<[string, string]> = [
-		['Due', data.due],
-		['Scheduled', data.scheduled],
-		['Start', data.start],
-	];
-	for (const [label, value] of entries) {
-		if (value.trim() && !isValidDate(value)) {
-			return `${label} must be a valid date in YYYY-MM-DD format.`;
-		}
-	}
+function validateDates(_data: ProjectData): string | null {
 	return null;
-}
-
-function renderDateField(
-	container: HTMLElement,
-	label: string,
-	value: string,
-	onChange: (value: string) => void,
-	isDate = false
-): void {
-	new Setting(container).setName(label).addText((text) => {
-		text.setValue(value).onChange(onChange);
-		if (isDate) text.setPlaceholder('YYYY-MM-DD'); // eslint-disable-line obsidianmd/ui/sentence-case
-	});
 }
