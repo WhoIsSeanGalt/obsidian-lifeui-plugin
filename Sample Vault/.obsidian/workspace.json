@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Pipelines/Goals/Key Results/2026-07-05 Test1.md",
+                "file": "Pipelines/Goals/Projects/2026-07-05 Do calisthenics routine.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "2026-07-05 Test1"
+              "title": "2026-07-05 Do calisthenics routine"
             }
           }
         ]
@@ -185,8 +185,9 @@
   },
   "active": "571fb96d64f4ff10",
   "lastOpenFiles": [
-    "Pipelines/Goals/Key Results/2026-07-05 Test.md",
     "Pipelines/Goals/Key Results/2026-07-05 Test1.md",
+    "Pipelines/Goals/Projects/2026-07-05 Test2.md",
+    "Pipelines/Goals/Key Results/2026-07-05 Test.md",
     "Pipelines/Goals/Projects/2026-07-05 Test.md",
     "Pipelines/Goals/Key Results/2026-07-05 Auto KR Test.md",
     "Pipelines/Goals/Key Results/2026-07-05 Manual KR Up Test.md",
@@ -203,7 +204,6 @@
     "Areas/Focus/Strength.md",
     "Areas/Focus/Area Progress Test.md",
     "Areas/Focus/Test.md",
-    "Pipelines/Goals/Projects/2026-07-05 Test2.md",
     "Pipelines/Goals/Projects/2026-07-05 Test3.md",
     "Progress Test Index.md",
     "Drag Spike Test.md",

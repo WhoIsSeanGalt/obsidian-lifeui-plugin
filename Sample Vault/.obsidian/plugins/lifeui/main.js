@@ -4207,6 +4207,9 @@ function setupStatusDrop(plugin, laneEl, _lane, _hostFile) {
           } else if (targetLane === "discarded") {
             fm["cancelled"] = window.moment().format("YYYY-MM-DD");
             fm["done"] = "";
+          } else {
+            fm["done"] = "";
+            fm["cancelled"] = "";
           }
         });
       } catch (e) {
