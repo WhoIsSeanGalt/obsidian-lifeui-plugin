@@ -20,18 +20,38 @@ export function getDisplayName(plugin: Plugin, file: TFile): string {
 	return file.basename;
 }
 
-export function buildBodyCodeblocks(type: 'goals' | 'area' | 'objective' | 'key-result' | 'project'): string {
-	const blocks: string[] = [];
-	if (type === 'objective' || type === 'key-result') {
-		blocks.push('```lifeui-progress\n```');
+export function buildBodyCodeblocks(type: 'goals' | 'area' | 'objective' | 'key-result' | 'project', name = ''): string {
+	const parts: string[] = [];
+
+	if (name) parts.push(`# ${name}`);
+
+	switch (type) {
+		case 'goals':
+			parts.push('```lifeui-kanban\n```');
+			break;
+		case 'area':
+			parts.push('```lifeui-kanban\n```');
+			break;
+		case 'objective':
+			parts.push('```lifeui-progress\n```');
+			parts.push('```lifeui-kanban\n```');
+			break;
+		case 'key-result':
+			parts.push('```lifeui-progress\n```');
+			parts.push('```lifeui-kanban\n```');
+			break;
+		case 'project':
+			parts.push('```lifeui-progress\n```');
+			parts.push('## Purpose');
+			parts.push('## Outcome Visioning');
+			parts.push('```lifeui-kanban\n```');
+			parts.push('## Brainstorming');
+			parts.push('## Organizing');
+			parts.push('## Next Actions');
+			break;
 	}
-	if (type === 'goals' || type === 'area' || type === 'objective' || type === 'key-result') {
-		blocks.push('```lifeui-kanban\n```');
-	}
-	if (type === 'project') {
-		blocks.push('```lifeui-progress\n```');
-	}
-	return blocks.join('\n\n');
+
+	return parts.join('\n\n');
 }
 
 export function buildParentWikilink(basename: string): string {
@@ -162,7 +182,7 @@ export async function createNoteFromTemplateOrInline(
 	const template = options.templatePath ? await loadTemplate(plugin, options.templatePath) : null;
 	const body = template !== null
 		? substituteTemplate(template, options.templateValues ?? {})
-		: buildBodyCodeblocks(options.noteType);
+		: buildBodyCodeblocks(options.noteType, options.templateValues?.name ?? '');
 	await ensureFolder(plugin, options.folderPath);
 	return createNoteFile(plugin, options.folderPath, options.fileName, body);
 }
@@ -173,11 +193,6 @@ export async function applyFrontMatter(plugin: Plugin, file: TFile, properties: 
 			frontmatter[key] = value;
 		}
 	});
-}
-
-export function isValidDate(value: string): boolean {
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-	return window.moment(value, 'YYYY-MM-DD', true).isValid();
 }
 
 export function openNote(plugin: Plugin, file: TFile): void {

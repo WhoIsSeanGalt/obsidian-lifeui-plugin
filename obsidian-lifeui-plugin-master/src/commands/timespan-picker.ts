@@ -58,14 +58,6 @@ function isoWeekYear(date: Date): number {
 }
 
 /**
- * Returns the total number of ISO weeks in a given year.
- */
-function isoWeeksInYear(year: number): number {
-	const dec28 = new Date(Date.UTC(year, 11, 28));
-	return isoWeekNumber(dec28);
-}
-
-/**
  * Returns the ISO week number for the Nth Monday-anchored week within a
  * calendar month.  monthIndex is 0-based.  weekIndex is 1-based (1 = first
  * week that starts in this month).

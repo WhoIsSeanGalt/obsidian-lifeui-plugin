@@ -46,11 +46,3 @@ export function extractWikilinkTarget(parentProp: string): string | null {
 	const match = parentProp.match(/\[\[([^\]|]+)(?:\|[^\]]+)?]]/);
 	return match ? match[1]!.trim() : null;
 }
-
-/**
- * Build a canonical `parent` property wikilink for the given TFile basename.
- * Result format: `[[<basename>]]`
- */
-export function buildParentWikilink(basename: string): string {
-	return `[[${basename}]]`;
-}

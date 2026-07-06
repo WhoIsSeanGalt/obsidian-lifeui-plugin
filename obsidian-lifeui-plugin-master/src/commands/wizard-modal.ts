@@ -1,4 +1,4 @@
-import { App, Modal } from 'obsidian';
+import { App, Modal, setIcon } from 'obsidian';
 import type LifeUIPlugin from '../main';
 
 export interface WizardStep<T extends object> {
@@ -68,19 +68,25 @@ export class WizardModal<T extends object> extends Modal {
 		return this.wizardTitle;
 	}
 
-	private buildProgress(): string {
-		const symbols = this.steps.map((step, i) => {
-			if (i === this.currentIndex) {
-				return step.required ? '🔴' : '🔵';
-			}
-			if (i < this.currentIndex) {
-				const state = this.stepStates[i];
-				if (state === 'skipped') return '➖';
-				return step.required ? '✅' : '☑️';
-			}
-			return step.required ? '⭕' : '⚪';
-		});
-		return symbols.join(' ');
+	private getStepIcon(index: number): string {
+		const step = this.steps[index]!;
+		if (index === this.currentIndex) {
+			return step.required ? 'circle-dot' : 'circle-dot-dashed';
+		}
+		if (index < this.currentIndex) {
+			const state = this.stepStates[index];
+			if (state === 'skipped') return 'circle-minus';
+			return step.required ? 'circle-check' : 'circle-plus';
+		}
+		return step.required ? 'circle' : 'circle-dashed';
+	}
+
+	private renderProgress(): void {
+		this.progressEl.empty();
+		for (let i = 0; i < this.steps.length; i++) {
+			const iconEl = this.progressEl.createSpan({ cls: 'lifeui-wizard-progress-icon' });
+			setIcon(iconEl, this.getStepIcon(i));
+		}
 	}
 
 	private renderStep(): void {
@@ -90,7 +96,7 @@ export class WizardModal<T extends object> extends Modal {
 		this.backBtn.style.display = this.currentIndex === 0 ? 'none' : '';
 		this.nextBtn.style.display = this.currentIndex === this.steps.length - 1 ? 'none' : '';
 		this.nextBtn.textContent = 'Next';
-		this.progressEl.textContent = this.buildProgress();
+		this.renderProgress();
 		this.createBtn.style.display = this.shouldShowCreate() ? '' : 'none';
 		this.updateCreateButton();
 		const step = this.steps[this.currentIndex]!;
@@ -127,8 +133,6 @@ export class WizardModal<T extends object> extends Modal {
 		this.renderStep();
 	}
 
-	
-	
 	private updateCreateButton(): void {
 		this.createBtn.disabled = !this.isCreateEnabled();
 	}
@@ -141,7 +145,6 @@ export class WizardModal<T extends object> extends Modal {
 
 	private shouldShowCreate(): boolean {
 		if (this.currentIndex === this.steps.length - 1) return true;
-		if (this.currentIndex >= this.steps.length - 1) return false;
 		return this.steps.slice(this.currentIndex + 1).every((step) => !step.required);
 	}
 
@@ -196,6 +199,14 @@ export class WizardModal<T extends object> extends Modal {
 
 	refreshTitle(): void {
 		this.titleEl.textContent = this.buildTitle();
-		this.progressEl.textContent = this.buildProgress();
+		this.renderProgress();
+	}
+
+	focusNext(): void {
+		this.nextBtn.focus();
+	}
+
+	focusCreate(): void {
+		this.createBtn.focus();
 	}
 }

@@ -30,11 +30,6 @@ function stripDatePrefix(basename: string): string {
 	return basename.replace(DATE_PREFIX_RE, '');
 }
 
-/** Returns true if the basename begins with a YYYY-MM-DD prefix. */
-function hasDatePrefix(basename: string): boolean {
-	return DATE_PREFIX_RE.test(basename);
-}
-
 /**
  * Object types that LifeUI manages.  Maps to the child-type lookup tables used
  * for the folder-aware disambiguation (mirrors PRD §2 hierarchy).
@@ -44,6 +39,15 @@ type ManagedType = (typeof MANAGED_TYPES)[number];
 
 function isManagedType(value: string): value is ManagedType {
 	return (MANAGED_TYPES as readonly string[]).includes(value);
+}
+
+/**
+ * Return true when `file` lives inside `folderPath` or any of its subfolders.
+ */
+function isFileInFolder(file: TFile, folderPath: string): boolean {
+	const normalized = normalizePath(folderPath);
+	const parentPath = file.parent?.path ?? '';
+	return parentPath === normalized || parentPath.startsWith(normalized + '/');
 }
 
 /**
@@ -91,6 +95,13 @@ export async function handleRename(
 /**
  * Scan all vault notes for `parent` wikilinks pointing at `oldBasename` that
  * resolve (via metadataCache) to `renamedFile`, and rewrite them to `newBasename`.
+ *
+ * When metadataCache resolves the link to a different file (same-basename clash),
+ * folder-aware disambiguation (PRD §2) is applied: if `renamedFile` lives in the
+ * expected parent folder for the renamed note's type and the resolver's candidate
+ * does not, `renamedFile` is treated as the true parent and the child is updated.
+ * If both candidates are in the expected folder, or neither is, the child is added
+ * to the ambiguous list and a Notice is shown instead.
  */
 async function updateChildParentLinks(
 	plugin: Plugin,
@@ -103,6 +114,11 @@ async function updateChildParentLinks(
 	const allNotes = plugin.app.vault.getMarkdownFiles();
 	const ambiguous: string[] = [];
 	const toUpdate: TFile[] = [];
+
+	// Determine the expected folder for the renamed note's type.
+	const renamedCache = plugin.app.metadataCache.getFileCache(renamedFile);
+	const renamedType = fmStr(renamedCache?.frontmatter?.object).toLowerCase() as ManagedType;
+	const expectedFolder = isManagedType(renamedType) ? getExpectedFolder(renamedType) : '';
 
 	for (const note of allNotes) {
 		if (note.path === renamedFile.path) continue;
@@ -126,13 +142,25 @@ async function updateChildParentLinks(
 		}
 
 		if (resolved.path !== renamedFile.path) {
-			// Resolves to a different file — check for same-basename ambiguity.
+			// Resolves to a different file — apply folder-aware disambiguation (PRD §2).
 			const sameNameCandidates = allNotes.filter(
 				(f) => f.basename === oldBasename && f.path !== renamedFile.path
 			);
-			if (sameNameCandidates.length > 0) {
-				ambiguous.push(note.basename);
+			if (sameNameCandidates.length === 0) continue;
+
+			if (expectedFolder) {
+				const renamedInFolder = isFileInFolder(renamedFile, expectedFolder);
+				const resolvedInFolder = isFileInFolder(resolved, expectedFolder);
+
+				if (renamedInFolder && !resolvedInFolder) {
+					// Renamed file is the folder-aware winner — update this child.
+					toUpdate.push(note);
+					continue;
+				}
 			}
+
+			// Genuine ambiguity — cannot determine correct parent.
+			ambiguous.push(note.basename);
 			continue;
 		}
 

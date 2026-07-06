@@ -1,7 +1,7 @@
 ---
 aliases:
   - Objective Progress Test
-object: objectives
+object: objective
 reason: Because
 timespan: 2026-Q3
 due: 2026-07-10
@@ -10,7 +10,7 @@ start: 2026-07-05
 done: 2026-07-05
 cancelled: ""
 created: 2026-07-04
-parent:
+parent: "[[Area Progress Test]]"
 status: prepared
 ---
 # Objective Progress (KR Status Count)

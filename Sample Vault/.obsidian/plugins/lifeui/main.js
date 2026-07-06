@@ -374,7 +374,7 @@ function renderError(el, message) {
 }
 
 // src/kanban/kanban-block.ts
-var import_obsidian4 = require("obsidian");
+var import_obsidian11 = require("obsidian");
 
 // node_modules/.pnpm/sortablejs@1.15.7/node_modules/sortablejs/modular/sortable.esm.js
 function _defineProperty(e, r, t) {
@@ -2565,750 +2565,158 @@ Sortable.mount(new AutoScrollPlugin());
 Sortable.mount(Remove, Revert);
 var sortable_esm_default = Sortable;
 
-// src/kanban/kanban-block.ts
-var STATUS_LANES = ["unprocessed", "prepared", "blocked", "activated", "completed", "discarded"];
-function createKanbanProcessor(plugin, registry) {
-  return (_source, el, ctx) => {
-    const filePath = ctx.sourcePath;
-    const render = () => renderKanban(plugin, el, filePath, registry);
-    render();
-    const child = new LifeUIKanbanChild(plugin, el, filePath, registry.register(filePath, render));
-    ctx.addChild(child);
-  };
+// src/commands/note-creation.ts
+var import_obsidian4 = require("obsidian");
+function getToday() {
+  return window.moment().format("YYYY-MM-DD");
 }
-var LifeUIKanbanChild = class extends import_obsidian4.MarkdownRenderChild {
-  constructor(_plugin, el, _filePath, cleanup) {
-    super(el);
-    this.cleanup = cleanup;
-  }
-  onunload() {
-    this.cleanup();
-  }
-};
-function isEditMode(el) {
-  return el.closest(".cm-editor") !== null;
+function getDatePrefix() {
+  return getToday() + " ";
 }
-function renderKanban(plugin, el, filePath, registry) {
-  const scrollToLane = el.dataset["scrollToLane"];
-  delete el.dataset["scrollToLane"];
-  el.empty();
-  const file = plugin.app.vault.getAbstractFileByPath(filePath);
-  if (!file || !(file instanceof import_obsidian4.TFile)) {
-    renderError(el, "Could not find the host note.");
-    return;
-  }
+function getDisplayName(plugin, file) {
+  var _a;
   const cache = plugin.app.metadataCache.getFileCache(file);
-  if (!(cache == null ? void 0 : cache.frontmatter)) {
-    renderError(el, "lifeui-kanban: set object to goals, area, objective, key-result, or project in this note's properties.");
-    return;
+  const rawAliases = (_a = cache == null ? void 0 : cache.frontmatter) == null ? void 0 : _a.aliases;
+  if (Array.isArray(rawAliases) && rawAliases.length > 0 && typeof rawAliases[0] === "string" && rawAliases[0].trim()) {
+    return rawAliases[0].trim();
   }
-  const objectType = fmStr(cache.frontmatter["object"]).toLowerCase();
-  let depPaths = [];
-  const isEdit = isEditMode(el);
-  switch (objectType) {
+  return file.basename;
+}
+function buildBodyCodeblocks(type, name = "") {
+  const parts = [];
+  if (name) parts.push(`# ${name}`);
+  switch (type) {
     case "goals":
-      depPaths = renderGoalsBoard(plugin, el, file, isEdit);
+      parts.push("```lifeui-kanban\n```");
       break;
     case "area":
-      depPaths = renderStatusBoard(plugin, el, file, "objective", "Objectives", scrollToLane, isEdit);
+      parts.push("```lifeui-kanban\n```");
       break;
     case "objective":
-      depPaths = renderStatusBoard(plugin, el, file, "key-result", "Key Results", scrollToLane, isEdit);
+      parts.push("```lifeui-progress\n```");
+      parts.push("```lifeui-kanban\n```");
       break;
     case "key-result":
-      depPaths = renderStatusBoard(plugin, el, file, "project", "Projects", scrollToLane, isEdit);
+      parts.push("```lifeui-progress\n```");
+      parts.push("```lifeui-kanban\n```");
       break;
     case "project":
-      renderError(el, "lifeui-kanban: no board available for object: project.");
+      parts.push("```lifeui-progress\n```");
+      parts.push("## Purpose");
+      parts.push("## Outcome Visioning");
+      parts.push("```lifeui-kanban\n```");
+      parts.push("## Brainstorming");
+      parts.push("## Organizing");
+      parts.push("## Next Actions");
       break;
-    default:
-      renderError(el, "lifeui-kanban: set object to goals, area, objective, key-result, or project in this note's properties.");
   }
-  registry.setDependencies(filePath, depPaths);
+  return parts.join("\n\n");
 }
-function renderGoalsBoard(plugin, el, hostFile, isEditMode2) {
-  var _a, _b, _c, _d, _e;
-  const areaNotes = getAreaNotes(plugin);
-  const allObjectives = getObjectiveNotes(plugin);
-  if (areaNotes.length === 0) {
-    renderEmptyBoard(el, "Areas", "area");
-    return [];
-  }
-  const board = el.createDiv({ cls: "lifeui-kanban-board lifeui-kanban-goals" });
-  if (isEditMode2) board.addClass("lifeui-read-only");
-  board.setAttribute("role", "region");
-  board.setAttribute("aria-label", "Goals board");
-  const displayNameCounts = /* @__PURE__ */ new Map();
-  for (const area of areaNotes) {
-    const name = getDisplayName(area);
-    displayNameCounts.set(name, ((_a = displayNameCounts.get(name)) != null ? _a : 0) + 1);
-  }
-  const warnings = [];
-  const duplicateNames = [...displayNameCounts.entries()].filter(([, c]) => c > 1).map(([n]) => n);
-  if (duplicateNames.length > 0) {
-    warnings.push(`lifeui-kanban: duplicate area column headers found (${duplicateNames.join(", ")}). Disambiguating with folder path.`);
-  }
-  const objectivesByArea = /* @__PURE__ */ new Map();
-  const orphanedObjectives = [];
-  for (const obj of allObjectives) {
-    const parentProp = fmStr(obj.frontmatter["parent"]);
-    const linkTarget = extractWikilinkTarget(parentProp);
-    let matched = false;
-    if (linkTarget) {
-      const resolved = plugin.app.metadataCache.getFirstLinkpathDest(linkTarget, obj.file.path);
-      if (resolved) {
-        const areaExists = areaNotes.some((a) => a.file.path === resolved.path);
-        if (areaExists) {
-          const key = resolved.path;
-          if (!objectivesByArea.has(key)) objectivesByArea.set(key, []);
-          objectivesByArea.get(key).push(obj);
-          matched = true;
-        }
-      }
-    }
-    if (!matched) orphanedObjectives.push(obj);
-  }
-  if (orphanedObjectives.length > 0) {
-    warnings.push(`lifeui-kanban: ${orphanedObjectives.length} objective(s) have ambiguous parent links that could not be resolved in the expected folder.`);
-  }
-  for (const w of warnings) {
-    const warnEl = el.createDiv({ cls: "lifeui-kanban-warning" });
-    warnEl.createSpan({ cls: "lifeui-warning-icon", text: "\u26A0" });
-    warnEl.createSpan({ cls: "lifeui-warning-text", text: w });
-    el.insertBefore(warnEl, board);
-  }
-  if (orphanedObjectives.length > 0) {
-    const col = createGoalsColumn(plugin, board, "Uncategorized", orphanedObjectives, hostFile, null);
-    if (!isEditMode2) setupGoalsDrop(plugin, col, hostFile);
-  }
-  const sortedAreas = [...areaNotes].sort((a, b) => {
-    const na = getDisplayName(a).toLowerCase();
-    const nb = getDisplayName(b).toLowerCase();
-    return na < nb ? -1 : na > nb ? 1 : 0;
-  });
-  for (const area of sortedAreas) {
-    const displayName = getDisplayName(area);
-    const isDuplicate = ((_b = displayNameCounts.get(displayName)) != null ? _b : 0) > 1;
-    const colLabel = isDuplicate ? `${displayName} (${(_d = (_c = area.file.parent) == null ? void 0 : _c.path) != null ? _d : ""})` : displayName;
-    const objectives = sortCardsByCreated((_e = objectivesByArea.get(area.file.path)) != null ? _e : []);
-    const col = createGoalsColumn(plugin, board, colLabel, objectives, hostFile, area.file);
-    if (!isEditMode2) setupGoalsDrop(plugin, col, hostFile);
-  }
-  if (allObjectives.length === 0) {
-    const notice = el.createDiv({ cls: "lifeui-kanban-empty-notice" });
-    notice.textContent = "No Objectives found. Use 'LifeUI: Create objective' to add one.";
-  }
-  return [
-    ...areaNotes.map((a) => a.file.path),
-    ...allObjectives.map((o) => o.file.path)
-  ];
+function buildParentWikilink(basename) {
+  return `[[${basename}]]`;
 }
-function createGoalsColumn(plugin, board, label, objectives, hostFile, areaFile) {
+async function ensureFolder(plugin, folderPath) {
+  const normalized = (0, import_obsidian4.normalizePath)(folderPath);
+  if (!normalized || normalized === "/") return;
+  const existing = plugin.app.vault.getAbstractFileByPath(normalized);
+  if (existing instanceof import_obsidian4.TFolder) return;
+  if (existing) throw new Error(`A file exists at the destination folder path: ${normalized}`);
+  const parentIndex = normalized.lastIndexOf("/");
+  if (parentIndex > 0) {
+    await ensureFolder(plugin, normalized.substring(0, parentIndex));
+  }
+  await plugin.app.vault.createFolder(normalized);
+}
+async function createNoteFile(plugin, folderPath, fileName, body) {
+  const normalized = (0, import_obsidian4.normalizePath)(`${folderPath}/${fileName}`);
+  const existing = plugin.app.vault.getAbstractFileByPath(normalized);
+  if (existing) throw new Error(`A file named "${fileName}" already exists.`);
+  return plugin.app.vault.create(normalized, body);
+}
+function getObjectType(plugin, file) {
   var _a;
-  const col = board.createDiv({ cls: "lifeui-kanban-column" });
-  col.setAttribute("role", "list");
-  const header = col.createDiv({ cls: "lifeui-kanban-lane-header" });
-  header.createSpan({ cls: "lifeui-lane-label", text: label });
-  const badge = header.createSpan({ cls: "lifeui-lane-badge", text: `${objectives.length}` });
-  badge.setAttribute("aria-label", `${objectives.length} objectives`);
-  const cardList = col.createDiv({ cls: "lifeui-kanban-card-list" });
-  cardList.dataset["areaPath"] = (_a = areaFile == null ? void 0 : areaFile.path) != null ? _a : "";
-  if (objectives.length === 0) {
-    const placeholder = cardList.createDiv({ cls: "lifeui-kanban-empty-lane" });
-    placeholder.textContent = "No items";
-  } else {
-    for (const obj of objectives) {
-      const card = buildObjectiveCard(plugin, obj, hostFile);
-      cardList.appendChild(card);
-    }
-  }
-  return col;
+  const cache = plugin.app.metadataCache.getFileCache(file);
+  const rawObject = (_a = cache == null ? void 0 : cache.frontmatter) == null ? void 0 : _a.object;
+  return rawObject ? fmStr(rawObject).toLowerCase() : null;
 }
-function setupGoalsDrop(plugin, col, _hostFile) {
-  const cardList = col.querySelector(".lifeui-kanban-card-list");
-  if (!cardList) return;
-  sortable_esm_default.create(cardList, {
-    group: "goals-board",
-    animation: 200,
-    handle: ".lifeui-drag-handle",
-    ghostClass: "lifeui-sortable-ghost",
-    dragClass: "lifeui-sortable-drag",
-    onEnd: async (evt) => {
-      var _a, _b, _c, _d;
-      if (evt.from === evt.to) return;
-      const cardEl = evt.item;
-      const notePath = (_a = cardEl.dataset["notePath"]) != null ? _a : "";
-      if (!notePath) return;
-      const destAreaPath = (_b = evt.to.dataset["areaPath"]) != null ? _b : "";
-      let newParent = "";
-      if (destAreaPath) {
-        const destAreaFile = plugin.app.vault.getAbstractFileByPath(destAreaPath);
-        if (destAreaFile instanceof import_obsidian4.TFile) {
-          newParent = `[[${destAreaFile.basename}]]`;
-        }
-      }
-      const noteFile = plugin.app.vault.getAbstractFileByPath(notePath);
-      if (!noteFile || !(noteFile instanceof import_obsidian4.TFile)) return;
-      try {
-        await plugin.app.fileManager.processFrontMatter(noteFile, (fm) => {
-          fm["parent"] = newParent;
-        });
-      } catch (e) {
-        renderError(col, `lifeui-kanban: could not save change \u2014 ${String(e)}. Card has been returned to its original position.`);
-        evt.from.insertBefore(cardEl, (_d = evt.from.children[(_c = evt.oldIndex) != null ? _c : 0]) != null ? _d : null);
-      }
-    }
+function isFileInFolder(file, folderPath) {
+  var _a, _b;
+  const normalized = (0, import_obsidian4.normalizePath)(folderPath);
+  const parentPath = (_b = (_a = file.parent) == null ? void 0 : _a.path) != null ? _b : "";
+  return parentPath === normalized || parentPath.startsWith(normalized + "/");
+}
+function resolveParentFile(plugin, childFile, parentType, expectedFolder) {
+  var _a, _b;
+  const cache = plugin.app.metadataCache.getFileCache(childFile);
+  const parentProp = fmStr((_a = cache == null ? void 0 : cache.frontmatter) == null ? void 0 : _a.parent);
+  const target = extractWikilinkTarget(parentProp);
+  if (!target) return null;
+  const candidates = plugin.app.vault.getMarkdownFiles().filter((f) => {
+    if (f.basename !== target) return false;
+    const type = getObjectType(plugin, f);
+    if (type !== parentType) return false;
+    if (!isFileInFolder(f, expectedFolder)) return false;
+    return true;
   });
+  if (candidates.length !== 1) return null;
+  return (_b = candidates[0]) != null ? _b : null;
 }
-function renderStatusBoard(plugin, el, hostFile, childType, childTypePlural, scrollToLane, isEditMode2 = false) {
+function findChildCandidates(plugin, childType, parentType, expectedFolder) {
+  const results = [];
+  for (const f of plugin.app.vault.getMarkdownFiles()) {
+    const type = getObjectType(plugin, f);
+    if (type !== childType) continue;
+    const parent = resolveParentFile(plugin, f, parentType, expectedFolder);
+    if (parent) continue;
+    results.push(f);
+  }
+  return results.sort((a, b) => getDisplayName(plugin, a).localeCompare(getDisplayName(plugin, b)));
+}
+function findParentCandidates(plugin, parentType, expectedFolder) {
+  const results = [];
+  for (const f of plugin.app.vault.getMarkdownFiles()) {
+    const type = getObjectType(plugin, f);
+    if (type !== parentType) continue;
+    if (!isFileInFolder(f, expectedFolder)) continue;
+    results.push(f);
+  }
+  return results.sort((a, b) => getDisplayName(plugin, a).localeCompare(getDisplayName(plugin, b)));
+}
+function substituteTemplate(template, values) {
+  let result = template;
+  const entries = Object.entries(values);
+  for (const [key, value] of entries) {
+    result = result.replace(new RegExp(`{{${key}}}`, "g"), () => value != null ? value : "");
+  }
+  return result;
+}
+async function loadTemplate(plugin, templatePath) {
+  const normalized = (0, import_obsidian4.normalizePath)(templatePath);
+  if (!normalized) return null;
+  const file = plugin.app.vault.getAbstractFileByPath(normalized);
+  if (!(file instanceof import_obsidian4.TFile)) return null;
+  return plugin.app.vault.cachedRead(file);
+}
+async function createNoteFromTemplateOrInline(plugin, options) {
   var _a, _b, _c;
-  const children = resolveChildNotes(plugin, hostFile, childType);
-  if (children.length === 0) {
-    renderEmptyBoard(el, childTypePlural, childType);
-    return [];
-  }
-  const view = el.createDiv({ cls: "lifeui-status-view" });
-  if (isEditMode2) view.addClass("lifeui-read-only");
-  view.setAttribute("role", "region");
-  view.setAttribute("aria-label", `${childTypePlural} board`);
-  const byLane = /* @__PURE__ */ new Map();
-  for (const lane of STATUS_LANES) byLane.set(lane, []);
-  for (const child of children) {
-    const rawStatus = fmStr(child.frontmatter["status"]).toLowerCase();
-    const lane = STATUS_LANES.includes(rawStatus) ? rawStatus : "unprocessed";
-    byLane.get(lane).push(child);
-  }
-  const unprocessedShelf = view.createDiv({ cls: "lifeui-shelf lifeui-shelf-unprocessed" });
-  const unprocessedCards = sortCardsByCreated((_a = byLane.get("unprocessed")) != null ? _a : []);
-  const unprocessedEl = createStatusLane(plugin, unprocessedShelf, "unprocessed", unprocessedCards, childType, hostFile);
-  unprocessedEl.addClass("lifeui-lane-multi-col");
-  if (!isEditMode2) setupStatusDrop(plugin, unprocessedEl, "unprocessed", hostFile);
-  const pipeline = view.createDiv({ cls: "lifeui-kanban-board lifeui-kanban-pipeline" });
-  pipeline.setAttribute("role", "group");
-  pipeline.setAttribute("aria-label", "Pipeline");
-  for (const lane of ["prepared", "blocked", "activated"]) {
-    const cards = sortCardsByCreated((_b = byLane.get(lane)) != null ? _b : []);
-    const laneEl = createStatusLane(plugin, pipeline, lane, cards, childType, hostFile);
-    if (!isEditMode2) setupStatusDrop(plugin, laneEl, lane, hostFile);
-  }
-  const outcomeGroup = view.createDiv({ cls: "lifeui-kanban-board lifeui-kanban-outcomes" });
-  for (const lane of ["completed", "discarded"]) {
-    const cards = sortCardsByCreated((_c = byLane.get(lane)) != null ? _c : []);
-    const laneEl = createStatusLane(plugin, outcomeGroup, lane, cards, childType, hostFile);
-    if (!isEditMode2) setupStatusDrop(plugin, laneEl, lane, hostFile);
-  }
-  if (scrollToLane) {
-    requestAnimationFrame(() => {
-      const target = view.querySelector(`[data-lane="${scrollToLane}"]`);
-      target == null ? void 0 : target.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
-    });
-  }
-  return children.map((c) => c.file.path);
+  const template = options.templatePath ? await loadTemplate(plugin, options.templatePath) : null;
+  const body = template !== null ? substituteTemplate(template, (_a = options.templateValues) != null ? _a : {}) : buildBodyCodeblocks(options.noteType, (_c = (_b = options.templateValues) == null ? void 0 : _b.name) != null ? _c : "");
+  await ensureFolder(plugin, options.folderPath);
+  return createNoteFile(plugin, options.folderPath, options.fileName, body);
 }
-function createStatusLane(plugin, board, lane, cards, childType, hostFile) {
-  const laneEl = board.createDiv({ cls: `lifeui-kanban-lane lifeui-lane-${lane}` });
-  laneEl.setAttribute("role", "list");
-  laneEl.dataset["lane"] = lane;
-  const header = laneEl.createDiv({ cls: "lifeui-kanban-lane-header" });
-  header.createSpan({ cls: "lifeui-lane-label", text: lane });
-  const badge = header.createSpan({ cls: "lifeui-lane-badge", text: `${cards.length}` });
-  badge.setAttribute("aria-label", `${cards.length} ${childType} notes in ${lane}`);
-  const cardList = laneEl.createDiv({ cls: "lifeui-kanban-card-list" });
-  if (cards.length === 0) {
-    const placeholder = cardList.createDiv({ cls: "lifeui-kanban-empty-lane" });
-    placeholder.textContent = "No items";
-  } else {
-    for (const card of cards) {
-      const cardEl = buildCard(plugin, card, childType, hostFile);
-      cardList.appendChild(cardEl);
-    }
-  }
-  return laneEl;
-}
-function setupStatusDrop(plugin, laneEl, _lane, _hostFile) {
-  var _a;
-  const cardList = laneEl.querySelector(".lifeui-kanban-card-list");
-  if (!cardList) return;
-  const scrollContainer = (_a = laneEl.closest(".lifeui-kanban-pipeline, .lifeui-kanban-outcomes")) != null ? _a : void 0;
-  const isMobile = document.body.classList.contains("is-mobile");
-  let edgeScrollRaf = 0;
-  function startEdgeScroll(clientX) {
-    if (!scrollContainer) return;
-    const rect = scrollContainer.getBoundingClientRect();
-    const zone = 60;
-    const speed = 10;
-    let delta = 0;
-    if (clientX < rect.left + zone) {
-      delta = -speed * (1 - (clientX - rect.left) / zone);
-    } else if (clientX > rect.right - zone) {
-      delta = speed * (1 - (rect.right - clientX) / zone);
-    }
-    if (delta !== 0) scrollContainer.scrollLeft += delta;
-    edgeScrollRaf = requestAnimationFrame(() => startEdgeScroll(clientX));
-  }
-  function stopEdgeScroll() {
-    cancelAnimationFrame(edgeScrollRaf);
-    edgeScrollRaf = 0;
-  }
-  let lastClientX = 0;
-  const onPointerMove = (e) => {
-    lastClientX = e.clientX;
-    stopEdgeScroll();
-    startEdgeScroll(lastClientX);
-  };
-  sortable_esm_default.create(cardList, {
-    group: "status-board",
-    animation: 200,
-    handle: ".lifeui-drag-handle",
-    ghostClass: "lifeui-sortable-ghost",
-    dragClass: "lifeui-sortable-drag",
-    forceFallback: isMobile,
-    onStart: () => {
-      if (scrollContainer) scrollContainer.setCssProps({ "scroll-snap-type": "none" });
-      document.addEventListener("pointermove", onPointerMove);
-    },
-    onEnd: async (evt) => {
-      var _a2, _b, _c, _d, _e;
-      stopEdgeScroll();
-      document.removeEventListener("pointermove", onPointerMove);
-      if (scrollContainer) scrollContainer.setCssProps({ "scroll-snap-type": "" });
-      if (evt.from === evt.to) return;
-      const cardEl = evt.item;
-      const notePath = (_a2 = cardEl.dataset["notePath"]) != null ? _a2 : "";
-      if (!notePath) return;
-      const destLane = (_c = (_b = evt.to.closest("[data-lane]")) == null ? void 0 : _b.dataset["lane"]) != null ? _c : "";
-      if (!STATUS_LANES.includes(destLane)) return;
-      const targetLane = destLane;
-      const noteFile = plugin.app.vault.getAbstractFileByPath(notePath);
-      if (!noteFile || !(noteFile instanceof import_obsidian4.TFile)) return;
-      let boardRoot = laneEl.parentElement;
-      while (boardRoot && !boardRoot.classList.contains("lifeui-status-view")) {
-        boardRoot = boardRoot.parentElement;
-      }
-      if (boardRoot == null ? void 0 : boardRoot.parentElement) boardRoot.parentElement.dataset["scrollToLane"] = targetLane;
-      try {
-        await plugin.app.fileManager.processFrontMatter(noteFile, (fm) => {
-          fm["status"] = targetLane;
-          if (targetLane === "completed") {
-            fm["done"] = window.moment().format("YYYY-MM-DD");
-            fm["cancelled"] = "";
-          } else if (targetLane === "discarded") {
-            fm["cancelled"] = window.moment().format("YYYY-MM-DD");
-            fm["done"] = "";
-          }
-        });
-      } catch (e) {
-        renderError(laneEl, `lifeui-kanban: could not save change \u2014 ${String(e)}. Card has been returned to its original position.`);
-        evt.from.insertBefore(cardEl, (_e = evt.from.children[(_d = evt.oldIndex) != null ? _d : 0]) != null ? _e : null);
-      }
+async function applyFrontMatter(plugin, file, properties) {
+  await plugin.app.fileManager.processFrontMatter(file, (frontmatter) => {
+    for (const [key, value] of Object.entries(properties)) {
+      frontmatter[key] = value;
     }
   });
 }
-function buildObjectiveCard(plugin, obj, hostFile) {
-  const fm = obj.frontmatter;
-  const card = createCardShell(obj);
-  appendField(card, getDisplayName(obj), "lifeui-card-title");
-  const reason = fmStr(fm["reason"]).trim();
-  if (reason) appendField(card, reason, "lifeui-card-field lifeui-card-reason");
-  appendTimespanFields(card, fm);
-  const status = fmStr(fm["status"]).trim().toLowerCase();
-  if (status) {
-    const statusEl = card.createDiv({ cls: "lifeui-card-field lifeui-card-status" });
-    statusEl.createSpan({ cls: "lifeui-card-field-label", text: "Status" });
-    statusEl.createSpan({ cls: "lifeui-card-field-value", text: status });
-  }
-  appendMiniKrBar(plugin, card, obj.file);
-  appendKrChildrenList(plugin, card, obj.file);
-  setupCardClick(plugin, card, obj.file, hostFile);
-  return card;
+function openNote(plugin, file) {
+  void plugin.app.workspace.openLinkText(file.basename, "", false);
 }
-function buildCard(plugin, ref, childType, hostFile) {
-  const fm = ref.frontmatter;
-  const card = createCardShell(ref);
-  appendField(card, getDisplayName(ref), "lifeui-card-title");
-  switch (childType) {
-    case "objective": {
-      const reason = fmStr(fm["reason"]).trim();
-      if (reason) appendField(card, reason, "lifeui-card-field lifeui-card-reason");
-      appendTimespanFields(card, fm);
-      appendMiniKrBar(plugin, card, ref.file);
-      appendKrChildrenList(plugin, card, ref.file);
-      break;
-    }
-    case "key-result": {
-      appendTimespanFields(card, fm);
-      appendMiniKrProgressBar(plugin, card, ref.file, fm);
-      appendProjectChildrenList(plugin, card, ref.file);
-      break;
-    }
-    case "project": {
-      const subtitle = fmStr(fm["subtitle"]).trim();
-      if (subtitle) appendField(card, subtitle, "lifeui-card-field lifeui-card-subtitle");
-      appendTimespanFields(card, fm);
-      appendMiniTaskBar(plugin, card, ref.file);
-      break;
-    }
-  }
-  setupCardClick(plugin, card, ref.file, hostFile);
-  return card;
-}
-function createCardShell(ref) {
-  const card = document.createElement("div");
-  card.className = "lifeui-kanban-card";
-  card.setAttribute("role", "listitem");
-  card.dataset["notePath"] = ref.file.path;
-  const header = card.createDiv({ cls: "lifeui-card-header" });
-  const handle = header.createDiv({ cls: "lifeui-drag-handle" });
-  handle.setAttribute("aria-label", "Drag to move");
-  handle.textContent = "\u283F";
-  header.createDiv({ cls: "lifeui-card-title lifeui-card-title-slot" });
-  return card;
-}
-function appendField(parent, text, cls) {
-  if (cls.includes("lifeui-card-title")) {
-    const slot = parent.querySelector(".lifeui-card-title-slot");
-    if (slot) {
-      slot.textContent = text;
-      return;
-    }
-  }
-  const el = parent.createDiv({ cls });
-  el.textContent = text;
-}
-function appendTimespanFields(card, fm) {
-  const fields = [
-    ["timespan", "Timespan"],
-    ["due", "Due"],
-    ["scheduled", "Sched"],
-    ["start", "Start"]
-  ];
-  for (const [key, label] of fields) {
-    const val = fmStr(fm[key]).trim();
-    if (!val) continue;
-    const row = card.createDiv({ cls: "lifeui-card-field lifeui-card-date-field" });
-    row.createSpan({ cls: "lifeui-card-field-label", text: label });
-    row.createSpan({ cls: "lifeui-card-field-value", text: val });
-  }
-}
-function appendMiniKrBar(plugin, card, objFile) {
-  const krs = resolveChildNotes(plugin, objFile, "key-result");
-  const total = krs.length;
-  const completed = krs.filter((k) => fmStr(k.frontmatter["status"]).toLowerCase() === "completed").length;
-  const pct = total > 0 ? Math.round(completed / total * 100) : 0;
-  const bar = card.createEl("progress", { cls: "lifeui-card-mini-bar" });
-  bar.value = pct;
-  bar.max = 100;
-  bar.setAttribute("aria-label", `KR progress: ${pct}%`);
-  const barRow = card.createDiv({ cls: "lifeui-card-mini-bar-row" });
-  barRow.createSpan({ cls: "lifeui-mini-pct", text: `${pct}%` });
-  barRow.createSpan({ cls: "lifeui-mini-fraction", text: `${completed} / ${total}` });
-}
-function appendKrChildrenList(plugin, card, objFile) {
-  const krs = resolveChildNotes(plugin, objFile, "key-result");
-  if (krs.length === 0) return;
-  const list = card.createDiv({ cls: "lifeui-card-children-list" });
-  list.createDiv({ cls: "lifeui-card-children-heading", text: "Key Results" });
-  for (const kr of krs) {
-    appendChildLink(plugin, list, kr);
-  }
-}
-function appendMiniKrProgressBar(plugin, card, krFile, fm) {
-  var _a, _b, _c, _d;
-  const tracking = fmStr(fm["tracking"]).toLowerCase();
-  let pct = 0;
-  let centerLabel = "";
-  let fraction = "";
-  if (tracking === "manual") {
-    const target = Number((_a = fm["target"]) != null ? _a : 0);
-    const progress = Number((_b = fm["progress"]) != null ? _b : 0);
-    const dir = fmStr(fm["direction"] || "up").toLowerCase();
-    if (target > 0) {
-      if (dir === "down") {
-        pct = Math.round(Math.max(0, Math.min(100, (target - progress) / target * 100)));
-        centerLabel = "Down";
-      } else {
-        pct = Math.round(Math.max(0, Math.min(100, progress / target * 100)));
-        centerLabel = "Up";
-      }
-      fraction = `${progress} / ${target}`;
-    }
-  } else if (tracking === "auto") {
-    let done = 0;
-    let total = 0;
-    const cache = plugin.app.metadataCache.getFileCache(krFile);
-    const listItems = (_c = cache == null ? void 0 : cache.listItems) != null ? _c : [];
-    for (const item of listItems) {
-      if (item.task !== void 0) {
-        total++;
-        if (item.task === "x" || item.task === "X") done++;
-      }
-    }
-    const projects = resolveChildNotes(plugin, krFile, "project");
-    for (const p of projects) {
-      const pc = plugin.app.metadataCache.getFileCache(p.file);
-      for (const item of (_d = pc == null ? void 0 : pc.listItems) != null ? _d : []) {
-        if (item.task !== void 0) {
-          total++;
-          if (item.task === "x" || item.task === "X") done++;
-        }
-      }
-    }
-    pct = total > 0 ? Math.round(done / total * 100) : 0;
-    centerLabel = "Tasks";
-    fraction = `${done} / ${total}`;
-  } else {
-    return;
-  }
-  if (!fraction) return;
-  const bar = card.createEl("progress", { cls: "lifeui-card-mini-bar" });
-  bar.value = pct;
-  bar.max = 100;
-  bar.setAttribute("aria-label", `Progress: ${pct}%`);
-  const barRow = card.createDiv({ cls: "lifeui-card-mini-bar-row" });
-  barRow.createSpan({ cls: "lifeui-mini-pct", text: `${pct}%` });
-  if (tracking === "manual" && (centerLabel === "Up" || centerLabel === "Down")) {
-    const centerGroup = barRow.createDiv({ cls: "lifeui-progress-center-group lifeui-mini-center-group" });
-    const minusBtn = centerGroup.createEl("button", { cls: "lifeui-progress-btn lifeui-mini-progress-btn", text: "\u2212" });
-    minusBtn.setAttribute("aria-label", "Decrease progress");
-    const plusBtn = centerGroup.createEl("button", { cls: "lifeui-progress-btn lifeui-mini-progress-btn", text: "+" });
-    plusBtn.setAttribute("aria-label", "Increase progress");
-    centerGroup.createSpan({ cls: "lifeui-mini-center", text: centerLabel });
-    plusBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      void adjustProgress(plugin, krFile, 1);
-    });
-    minusBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      void adjustProgress(plugin, krFile, -1);
-    });
-  } else {
-    barRow.createSpan({ cls: "lifeui-mini-center", text: centerLabel });
-  }
-  barRow.createSpan({ cls: "lifeui-mini-fraction", text: fraction });
-}
-function appendProjectChildrenList(plugin, card, krFile) {
-  const projects = resolveChildNotes(plugin, krFile, "project");
-  if (projects.length === 0) return;
-  const list = card.createDiv({ cls: "lifeui-card-children-list" });
-  list.createDiv({ cls: "lifeui-card-children-heading", text: "Projects" });
-  for (const p of projects) {
-    appendChildLink(plugin, list, p);
-  }
-}
-function appendChildLink(plugin, list, ref) {
-  const item = list.createDiv({ cls: "lifeui-card-child-item" });
-  item.createSpan({ cls: "lifeui-card-child-bullet", text: "\u2022 " });
-  const link = item.createSpan({ cls: "lifeui-card-child-link", text: getDisplayName(ref) });
-  link.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const isCtrlCmd = e.ctrlKey || e.metaKey;
-    void plugin.app.workspace.openLinkText(ref.file.basename, "", isCtrlCmd ? "tab" : false);
-  });
-}
-function appendMiniTaskBar(plugin, card, projectFile) {
-  var _a;
-  const cache = plugin.app.metadataCache.getFileCache(projectFile);
-  let done = 0;
-  let total = 0;
-  const listItems = (_a = cache == null ? void 0 : cache.listItems) != null ? _a : [];
-  for (const item of listItems) {
-    if (item.task !== void 0) {
-      total++;
-      if (item.task === "x" || item.task === "X") done++;
-    }
-  }
-  const pct = total > 0 ? Math.round(done / total * 100) : 0;
-  const bar = card.createEl("progress", { cls: "lifeui-card-mini-bar" });
-  bar.value = pct;
-  bar.max = 100;
-  bar.setAttribute("aria-label", `Task progress: ${pct}%`);
-  const barRow = card.createDiv({ cls: "lifeui-card-mini-bar-row" });
-  barRow.createSpan({ cls: "lifeui-mini-pct", text: `${pct}%` });
-  barRow.createSpan({ cls: "lifeui-mini-fraction", text: `${done} / ${total}` });
-}
-function setupCardClick(plugin, card, noteFile, _hostFile) {
-  card.addEventListener("click", (e) => {
-    const target = e.target;
-    if (target.classList.contains("lifeui-drag-handle")) return;
-    const isCtrlCmd = e.ctrlKey || e.metaKey;
-    void plugin.app.workspace.openLinkText(noteFile.basename, "", isCtrlCmd ? "tab" : false);
-  });
-}
-function renderEmptyBoard(el, typePlural, typeCmd) {
-  const empty = el.createDiv({ cls: "lifeui-kanban-empty-board" });
-  empty.createDiv({ cls: "lifeui-empty-icon", text: "\u{1F4CB}" });
-  empty.createDiv({
-    cls: "lifeui-empty-label",
-    text: `No ${typePlural} found. Use 'LifeUI: Create ${typeCmd}' to add one.`
-  });
-}
-function getAreaNotes(plugin) {
-  const results = [];
-  for (const f of plugin.app.vault.getMarkdownFiles()) {
-    const cache = plugin.app.metadataCache.getFileCache(f);
-    const fm = cache == null ? void 0 : cache.frontmatter;
-    if (!fm) continue;
-    if (fmStr(fm["object"]).toLowerCase() === "area") {
-      results.push({ file: f, frontmatter: fm });
-    }
-  }
-  return results;
-}
-function getObjectiveNotes(plugin) {
-  const results = [];
-  for (const f of plugin.app.vault.getMarkdownFiles()) {
-    const cache = plugin.app.metadataCache.getFileCache(f);
-    const fm = cache == null ? void 0 : cache.frontmatter;
-    if (!fm) continue;
-    if (fmStr(fm["object"]).toLowerCase() === "objective") {
-      results.push({ file: f, frontmatter: fm });
-    }
-  }
-  return results;
-}
-function getDisplayName(ref) {
-  const aliases = ref.frontmatter["aliases"];
-  if (Array.isArray(aliases) && aliases.length > 0 && typeof aliases[0] === "string" && aliases[0].trim()) {
-    return aliases[0].trim();
-  }
-  return ref.file.basename;
-}
-function sortCardsByCreated(cards) {
-  return [...cards].sort((a, b) => {
-    const da = parseCreated(a);
-    const db = parseCreated(b);
-    if (db !== da) return db - da;
-    return a.file.basename.localeCompare(b.file.basename);
-  });
-}
-function parseCreated(ref) {
-  const created = fmStr(ref.frontmatter["created"]).trim();
-  if (created) {
-    const ts = Date.parse(created);
-    if (!isNaN(ts)) return ts;
-  }
-  return ref.file.stat.ctime;
-}
-
-// src/utils/note-listener.ts
-var NoteListenerRegistry = class {
-  constructor(app) {
-    this.app = app;
-    this.entries = /* @__PURE__ */ new Map();
-    /** depFilePath → set of host file paths that depend on it */
-    this.depMap = /* @__PURE__ */ new Map();
-    this.depVaultRef = null;
-    this.depMetaRef = null;
-  }
-  /**
-   * Register a renderer callback for the given file path.
-   * Returns an unregister function — call it from the codeblock's cleanup / ctx.addChild teardown.
-   */
-  register(filePath, callback) {
-    if (!this.entries.has(filePath)) {
-      this.entries.set(filePath, this.createEntry(filePath));
-    }
-    const entry = this.entries.get(filePath);
-    entry.callbacks.add(callback);
-    return () => this.unregister(filePath, callback);
-  }
-  /**
-   * Declare that changes to `depPath` should fire re-renders for `hostPath`.
-   * Call this after computing which child notes a codeblock depends on.
-   * Replaces the full dependency set for hostPath on each call.
-   */
-  setDependencies(hostPath, depPaths) {
-    for (const [, hosts] of this.depMap) {
-      hosts.delete(hostPath);
-    }
-    for (const dep of depPaths) {
-      if (!this.depMap.has(dep)) {
-        this.depMap.set(dep, /* @__PURE__ */ new Set());
-      }
-      this.depMap.get(dep).add(hostPath);
-    }
-    this.ensureDepListeners();
-  }
-  ensureDepListeners() {
-    if (this.depVaultRef !== null) return;
-    this.depVaultRef = this.app.vault.on("modify", (file) => {
-      this.fireHostsForDep(file.path);
-    });
-    this.depMetaRef = this.app.metadataCache.on("changed", (file) => {
-      this.fireHostsForDep(file.path);
-    });
-  }
-  fireHostsForDep(depPath) {
-    const hosts = this.depMap.get(depPath);
-    if (!hosts) return;
-    for (const hostPath of hosts) {
-      this.fireEntry(hostPath);
-    }
-  }
-  fireEntry(filePath) {
-    const entry = this.entries.get(filePath);
-    if (!entry) return;
-    if (entry.timerId !== null) clearTimeout(entry.timerId);
-    entry.timerId = setTimeout(() => {
-      entry.timerId = null;
-      for (const cb of entry.callbacks) {
-        try {
-          cb();
-        } catch (e) {
-        }
-      }
-    }, 300);
-  }
-  createEntry(filePath) {
-    const fire = () => this.fireEntry(filePath);
-    const metaRef = this.app.metadataCache.on("changed", (file) => {
-      if (file.path === filePath) fire();
-    });
-    const vaultRef = this.app.vault.on("modify", (file) => {
-      if (file.path === filePath) fire();
-    });
-    const deleteRef = this.app.vault.on("delete", (file) => {
-      if (file.path === filePath) this.teardownEntry(filePath);
-    });
-    return { callbacks: /* @__PURE__ */ new Set(), metaRef, vaultRef, deleteRef, timerId: null };
-  }
-  unregister(filePath, callback) {
-    const entry = this.entries.get(filePath);
-    if (!entry) return;
-    entry.callbacks.delete(callback);
-    if (entry.callbacks.size === 0) this.teardownEntry(filePath);
-  }
-  teardownEntry(filePath) {
-    const entry = this.entries.get(filePath);
-    if (!entry) return;
-    if (entry.timerId !== null) clearTimeout(entry.timerId);
-    this.app.metadataCache.offref(entry.metaRef);
-    this.app.vault.offref(entry.vaultRef);
-    this.app.vault.offref(entry.deleteRef);
-    this.entries.delete(filePath);
-    for (const [, hosts] of this.depMap) {
-      hosts.delete(filePath);
-    }
-  }
-  /** Call from Plugin.onunload() to release all listeners. */
-  teardownAll() {
-    for (const filePath of [...this.entries.keys()]) {
-      this.teardownEntry(filePath);
-    }
-    this.depMap.clear();
-    if (this.depVaultRef !== null) {
-      this.app.vault.offref(this.depVaultRef);
-      this.depVaultRef = null;
-    }
-    if (this.depMetaRef !== null) {
-      this.app.metadataCache.offref(this.depMetaRef);
-      this.depMetaRef = null;
-    }
-  }
-};
 
 // src/commands/create-area.ts
-var import_obsidian7 = require("obsidian");
+var import_obsidian6 = require("obsidian");
 
 // src/commands/token-input.ts
 var TokenInput = class {
@@ -3454,19 +2862,24 @@ var WizardModal = class extends import_obsidian5.Modal {
   buildTitle() {
     return this.wizardTitle;
   }
-  buildProgress() {
-    const symbols = this.steps.map((step, i) => {
-      if (i === this.currentIndex) {
-        return step.required ? "\u{1F534}" : "\u{1F535}";
-      }
-      if (i < this.currentIndex) {
-        const state = this.stepStates[i];
-        if (state === "skipped") return "\u2796";
-        return step.required ? "\u2705" : "\u2611\uFE0F";
-      }
-      return step.required ? "\u2B55" : "\u26AA";
-    });
-    return symbols.join(" ");
+  getStepIcon(index2) {
+    const step = this.steps[index2];
+    if (index2 === this.currentIndex) {
+      return step.required ? "circle-dot" : "circle-dot-dashed";
+    }
+    if (index2 < this.currentIndex) {
+      const state = this.stepStates[index2];
+      if (state === "skipped") return "circle-minus";
+      return step.required ? "circle-check" : "circle-plus";
+    }
+    return step.required ? "circle" : "circle-dashed";
+  }
+  renderProgress() {
+    this.progressEl.empty();
+    for (let i = 0; i < this.steps.length; i++) {
+      const iconEl = this.progressEl.createSpan({ cls: "lifeui-wizard-progress-icon" });
+      (0, import_obsidian5.setIcon)(iconEl, this.getStepIcon(i));
+    }
   }
   renderStep() {
     this.stepContainer.empty();
@@ -3475,7 +2888,7 @@ var WizardModal = class extends import_obsidian5.Modal {
     this.backBtn.style.display = this.currentIndex === 0 ? "none" : "";
     this.nextBtn.style.display = this.currentIndex === this.steps.length - 1 ? "none" : "";
     this.nextBtn.textContent = "Next";
-    this.progressEl.textContent = this.buildProgress();
+    this.renderProgress();
     this.createBtn.style.display = this.shouldShowCreate() ? "" : "none";
     this.updateCreateButton();
     const step = this.steps[this.currentIndex];
@@ -3518,7 +2931,6 @@ var WizardModal = class extends import_obsidian5.Modal {
   }
   shouldShowCreate() {
     if (this.currentIndex === this.steps.length - 1) return true;
-    if (this.currentIndex >= this.steps.length - 1) return false;
     return this.steps.slice(this.currentIndex + 1).every((step) => !step.required);
   }
   skipToSubmit() {
@@ -3565,142 +2977,15 @@ var WizardModal = class extends import_obsidian5.Modal {
   }
   refreshTitle() {
     this.titleEl.textContent = this.buildTitle();
-    this.progressEl.textContent = this.buildProgress();
+    this.renderProgress();
+  }
+  focusNext() {
+    this.nextBtn.focus();
+  }
+  focusCreate() {
+    this.createBtn.focus();
   }
 };
-
-// src/commands/note-creation.ts
-var import_obsidian6 = require("obsidian");
-function getToday() {
-  return window.moment().format("YYYY-MM-DD");
-}
-function getDatePrefix() {
-  return getToday() + " ";
-}
-function getDisplayName2(plugin, file) {
-  var _a;
-  const cache = plugin.app.metadataCache.getFileCache(file);
-  const rawAliases = (_a = cache == null ? void 0 : cache.frontmatter) == null ? void 0 : _a.aliases;
-  if (Array.isArray(rawAliases) && rawAliases.length > 0 && typeof rawAliases[0] === "string" && rawAliases[0].trim()) {
-    return rawAliases[0].trim();
-  }
-  return file.basename;
-}
-function buildBodyCodeblocks(type) {
-  const blocks = [];
-  if (type === "objective" || type === "key-result") {
-    blocks.push("```lifeui-progress\n```");
-  }
-  if (type === "goals" || type === "area" || type === "objective" || type === "key-result") {
-    blocks.push("```lifeui-kanban\n```");
-  }
-  if (type === "project") {
-    blocks.push("```lifeui-progress\n```");
-  }
-  return blocks.join("\n\n");
-}
-function buildParentWikilink(basename) {
-  return `[[${basename}]]`;
-}
-async function ensureFolder(plugin, folderPath) {
-  const normalized = (0, import_obsidian6.normalizePath)(folderPath);
-  if (!normalized || normalized === "/") return;
-  const existing = plugin.app.vault.getAbstractFileByPath(normalized);
-  if (existing instanceof import_obsidian6.TFolder) return;
-  if (existing) throw new Error(`A file exists at the destination folder path: ${normalized}`);
-  const parentIndex = normalized.lastIndexOf("/");
-  if (parentIndex > 0) {
-    await ensureFolder(plugin, normalized.substring(0, parentIndex));
-  }
-  await plugin.app.vault.createFolder(normalized);
-}
-async function createNoteFile(plugin, folderPath, fileName, body) {
-  const normalized = (0, import_obsidian6.normalizePath)(`${folderPath}/${fileName}`);
-  const existing = plugin.app.vault.getAbstractFileByPath(normalized);
-  if (existing) throw new Error(`A file named "${fileName}" already exists.`);
-  return plugin.app.vault.create(normalized, body);
-}
-function getObjectType(plugin, file) {
-  var _a;
-  const cache = plugin.app.metadataCache.getFileCache(file);
-  const rawObject = (_a = cache == null ? void 0 : cache.frontmatter) == null ? void 0 : _a.object;
-  return rawObject ? fmStr(rawObject).toLowerCase() : null;
-}
-function isFileInFolder(file, folderPath) {
-  var _a, _b;
-  const normalized = (0, import_obsidian6.normalizePath)(folderPath);
-  const parentPath = (_b = (_a = file.parent) == null ? void 0 : _a.path) != null ? _b : "";
-  return parentPath === normalized || parentPath.startsWith(normalized + "/");
-}
-function resolveParentFile(plugin, childFile, parentType, expectedFolder) {
-  var _a, _b;
-  const cache = plugin.app.metadataCache.getFileCache(childFile);
-  const parentProp = fmStr((_a = cache == null ? void 0 : cache.frontmatter) == null ? void 0 : _a.parent);
-  const target = extractWikilinkTarget(parentProp);
-  if (!target) return null;
-  const candidates = plugin.app.vault.getMarkdownFiles().filter((f) => {
-    if (f.basename !== target) return false;
-    const type = getObjectType(plugin, f);
-    if (type !== parentType) return false;
-    if (!isFileInFolder(f, expectedFolder)) return false;
-    return true;
-  });
-  if (candidates.length !== 1) return null;
-  return (_b = candidates[0]) != null ? _b : null;
-}
-function findChildCandidates(plugin, childType, parentType, expectedFolder) {
-  const results = [];
-  for (const f of plugin.app.vault.getMarkdownFiles()) {
-    const type = getObjectType(plugin, f);
-    if (type !== childType) continue;
-    const parent = resolveParentFile(plugin, f, parentType, expectedFolder);
-    if (parent) continue;
-    results.push(f);
-  }
-  return results.sort((a, b) => getDisplayName2(plugin, a).localeCompare(getDisplayName2(plugin, b)));
-}
-function findParentCandidates(plugin, parentType, expectedFolder) {
-  const results = [];
-  for (const f of plugin.app.vault.getMarkdownFiles()) {
-    const type = getObjectType(plugin, f);
-    if (type !== parentType) continue;
-    if (!isFileInFolder(f, expectedFolder)) continue;
-    results.push(f);
-  }
-  return results.sort((a, b) => getDisplayName2(plugin, a).localeCompare(getDisplayName2(plugin, b)));
-}
-function substituteTemplate(template, values) {
-  let result = template;
-  const entries = Object.entries(values);
-  for (const [key, value] of entries) {
-    result = result.replace(new RegExp(`{{${key}}}`, "g"), () => value != null ? value : "");
-  }
-  return result;
-}
-async function loadTemplate(plugin, templatePath) {
-  const normalized = (0, import_obsidian6.normalizePath)(templatePath);
-  if (!normalized) return null;
-  const file = plugin.app.vault.getAbstractFileByPath(normalized);
-  if (!(file instanceof import_obsidian6.TFile)) return null;
-  return plugin.app.vault.cachedRead(file);
-}
-async function createNoteFromTemplateOrInline(plugin, options) {
-  var _a;
-  const template = options.templatePath ? await loadTemplate(plugin, options.templatePath) : null;
-  const body = template !== null ? substituteTemplate(template, (_a = options.templateValues) != null ? _a : {}) : buildBodyCodeblocks(options.noteType);
-  await ensureFolder(plugin, options.folderPath);
-  return createNoteFile(plugin, options.folderPath, options.fileName, body);
-}
-async function applyFrontMatter(plugin, file, properties) {
-  await plugin.app.fileManager.processFrontMatter(file, (frontmatter) => {
-    for (const [key, value] of Object.entries(properties)) {
-      frontmatter[key] = value;
-    }
-  });
-}
-function openNote(plugin, file) {
-  void plugin.app.workspace.openLinkText(file.basename, "", false);
-}
 
 // src/commands/create-area.ts
 function createAreaCommand(plugin) {
@@ -3710,7 +2995,7 @@ function createAreaCommand(plugin) {
       id: "name",
       required: true,
       render: (container, data, updateData) => {
-        new import_obsidian7.Setting(container).setName("Name*").setDesc("Required").addText((text) => {
+        new import_obsidian6.Setting(container).setName("Name*").setDesc("Required").addText((text) => {
           text.setValue(data.name).onChange((value) => updateData({ name: value }));
           text.inputEl.focus();
         });
@@ -3721,22 +3006,23 @@ function createAreaCommand(plugin) {
     {
       id: "link-objectives",
       required: false,
-      render: (container, data, updateData) => {
+      render: (container, data, updateData, wizard) => {
         container.createEl("label", { cls: "lifeui-wizard-step-label lifeui-wizard-no-border", text: "Related Objectives" });
         const candidates = findChildCandidates(plugin, "objective", "area", plugin.settings.areasFolder);
         new TokenInput(container, {
           candidates,
-          displayName: (f) => getDisplayName2(plugin, f),
+          displayName: (f) => getDisplayName(plugin, f),
           initialSelection: data.linkedObjectives,
           onChange: (selected) => updateData({ linkedObjectives: selected })
         });
+        wizard.focusCreate();
       },
       hasInput: (data) => data.linkedObjectives.length > 0
     }
   ];
   new WizardModal(plugin.app, plugin, "Create Area", steps, initialData, async (data) => {
     const name = data.name.trim();
-    const folderPath = (0, import_obsidian7.normalizePath)(plugin.settings.areasFolder);
+    const folderPath = (0, import_obsidian6.normalizePath)(plugin.settings.areasFolder);
     const fileName = `${name}.md`;
     const file = await createNoteFromTemplateOrInline(plugin, {
       folderPath,
@@ -3764,20 +3050,20 @@ function createAreaCommand(plugin) {
 function validateAreaName(plugin, name) {
   const trimmed = name.trim();
   if (!trimmed) return "Name is required.";
-  const folderPath = (0, import_obsidian7.normalizePath)(plugin.settings.areasFolder);
-  const fullPath = (0, import_obsidian7.normalizePath)(`${folderPath}/${trimmed}.md`);
+  const folderPath = (0, import_obsidian6.normalizePath)(plugin.settings.areasFolder);
+  const fullPath = (0, import_obsidian6.normalizePath)(`${folderPath}/${trimmed}.md`);
   const existing = plugin.app.vault.getAbstractFileByPath(fullPath);
   if (existing) return `A file named "${trimmed}.md" already exists in ${folderPath}.`;
   return null;
 }
 
-// src/commands/create-key-result.ts
-var import_obsidian9 = require("obsidian");
+// src/commands/create-objective.ts
+var import_obsidian8 = require("obsidian");
 
 // src/commands/date-picker.ts
-var import_obsidian8 = require("obsidian");
+var import_obsidian7 = require("obsidian");
 function renderDatePicker(container, label, value, onChange) {
-  const setting = new import_obsidian8.Setting(container).setName(label);
+  const setting = new import_obsidian7.Setting(container).setName(label);
   setting.controlEl.empty();
   const input = setting.controlEl.createEl("input", { cls: "lifeui-date-input" });
   input.type = "date";
@@ -4015,8 +3301,153 @@ function renderTimespanPicker(container, value, onChange) {
   if (value) emitChange();
 }
 
+// src/commands/create-objective.ts
+function createObjectiveCommand(plugin, initialArea) {
+  const initialData = {
+    name: "",
+    reason: "",
+    timespan: "",
+    due: "",
+    scheduled: "",
+    start: "",
+    area: initialArea != null ? initialArea : null,
+    linkedKRs: []
+  };
+  const steps = [
+    {
+      id: "name",
+      required: true,
+      render: (container, data, updateData) => {
+        new import_obsidian8.Setting(container).setName("Name*").setDesc("Required").addText((text) => {
+          text.setValue(data.name).onChange((value) => updateData({ name: value }));
+          text.inputEl.focus();
+        });
+      },
+      validate: (data) => validateObjectiveName(plugin, data.name),
+      hasInput: (data) => data.name.trim().length > 0
+    },
+    {
+      id: "reason",
+      required: false,
+      render: (container, data, updateData) => {
+        new import_obsidian8.Setting(container).setName("Reason").setDesc("Why this objective matters").addText((text) => {
+          text.setValue(data.reason).onChange((value) => updateData({ reason: value }));
+          text.inputEl.focus();
+        });
+      },
+      hasInput: (data) => data.reason.trim().length > 0
+    },
+    {
+      id: "timetable",
+      required: false,
+      render: (container, data, updateData, wizard) => {
+        renderTimespanPicker(container, data.timespan, (value) => updateData({ timespan: value }));
+        renderDatePicker(container, "Due", data.due, (value) => updateData({ due: value }));
+        renderDatePicker(container, "Scheduled", data.scheduled, (value) => updateData({ scheduled: value }));
+        renderDatePicker(container, "Start", data.start, (value) => updateData({ start: value }));
+        wizard.focusNext();
+      },
+      validate: (data) => validateDates(data),
+      hasInput: (data) => [data.timespan, data.due, data.scheduled, data.start].some((v) => v.trim().length > 0)
+    },
+    {
+      id: "area",
+      required: false,
+      render: (container, data, updateData) => {
+        const candidates = findParentCandidates(plugin, "area", plugin.settings.areasFolder);
+        new import_obsidian8.Setting(container).setClass("lifeui-wizard-no-border").setName("Related Area").addDropdown((dropdown) => {
+          dropdown.addOption("", "None");
+          for (const f of candidates) {
+            dropdown.addOption(f.path, getDisplayName(plugin, f));
+          }
+          if (data.area) dropdown.setValue(data.area.path);
+          dropdown.onChange((value) => {
+            updateData({ area: value ? plugin.app.vault.getAbstractFileByPath(value) : null });
+          });
+        });
+      },
+      hasInput: (data) => data.area !== null
+    },
+    {
+      id: "link-key-results",
+      required: false,
+      render: (container, data, updateData, wizard) => {
+        container.createEl("label", { cls: "lifeui-wizard-step-label lifeui-wizard-no-border", text: "Related Key Results" });
+        const candidates = findChildCandidates(plugin, "key-result", "objective", plugin.settings.objectivesFolder);
+        new TokenInput(container, {
+          candidates,
+          displayName: (f) => getDisplayName(plugin, f),
+          initialSelection: data.linkedKRs,
+          onChange: (selected) => updateData({ linkedKRs: selected })
+        });
+        wizard.focusCreate();
+      },
+      hasInput: (data) => data.linkedKRs.length > 0
+    }
+  ];
+  new WizardModal(plugin.app, plugin, "Create Objective", steps, initialData, async (data) => {
+    const plainName = data.name.trim();
+    const fileName = `${getDatePrefix()}${plainName}.md`;
+    const folderPath = (0, import_obsidian8.normalizePath)(plugin.settings.objectivesFolder);
+    const file = await createNoteFromTemplateOrInline(plugin, {
+      folderPath,
+      fileName,
+      noteType: "objective",
+      templatePath: plugin.settings.objectiveTemplate,
+      templateValues: {
+        name: plainName,
+        aliases: `["${plainName}"]`,
+        object: "objective",
+        reason: data.reason,
+        timespan: data.timespan,
+        due: data.due,
+        scheduled: data.scheduled,
+        start: data.start,
+        done: "",
+        cancelled: "",
+        created: getToday(),
+        parent: data.area ? buildParentWikilink(data.area.basename) : "",
+        status: "unprocessed"
+      }
+    });
+    await applyFrontMatter(plugin, file, {
+      aliases: [plainName],
+      object: "objective",
+      reason: data.reason,
+      timespan: data.timespan,
+      due: data.due,
+      scheduled: data.scheduled,
+      start: data.start,
+      done: "",
+      cancelled: "",
+      created: getToday(),
+      parent: data.area ? buildParentWikilink(data.area.basename) : "",
+      status: "unprocessed"
+    });
+    for (const child of data.linkedKRs) {
+      await applyFrontMatter(plugin, child, { parent: buildParentWikilink(file.basename) });
+    }
+    openNote(plugin, file);
+  }).open();
+}
+function validateObjectiveName(plugin, name) {
+  const trimmed = name.trim();
+  if (!trimmed) return "Name is required.";
+  const fileName = `${getDatePrefix()}${trimmed}.md`;
+  const folderPath = (0, import_obsidian8.normalizePath)(plugin.settings.objectivesFolder);
+  const fullPath = (0, import_obsidian8.normalizePath)(`${folderPath}/${fileName}`);
+  if (plugin.app.vault.getAbstractFileByPath(fullPath)) {
+    return `A file named "${fileName}" already exists in ${folderPath}.`;
+  }
+  return null;
+}
+function validateDates(_data) {
+  return null;
+}
+
 // src/commands/create-key-result.ts
-function createKeyResultCommand(plugin) {
+var import_obsidian9 = require("obsidian");
+function createKeyResultCommand(plugin, initialObjective) {
   const initialData = {
     name: "",
     tracking: "auto",
@@ -4027,7 +3458,7 @@ function createKeyResultCommand(plugin) {
     due: "",
     scheduled: "",
     start: "",
-    objective: null,
+    objective: initialObjective != null ? initialObjective : null,
     linkedProjects: []
   };
   const steps = [
@@ -4054,24 +3485,27 @@ function createKeyResultCommand(plugin) {
             updateData({ tracking });
             wizard.refreshTitle();
             renderTrackingHelp(container, tracking);
-            renderTrackingDetails(container, { ...data, tracking }, updateData);
+            const targetInput = renderTrackingDetails(container, { ...data, tracking }, updateData);
+            if (tracking === "manual") targetInput == null ? void 0 : targetInput.focus();
           });
         });
         renderTrackingHelp(container, data.tracking);
         renderTrackingDetails(container, data, updateData);
+        wizard.focusNext();
       },
       validate: (data) => validateTracking(data)
     },
     {
       id: "timetable",
       required: false,
-      render: (container, data, updateData) => {
+      render: (container, data, updateData, wizard) => {
         renderTimespanPicker(container, data.timespan, (value) => updateData({ timespan: value }));
         renderDatePicker(container, "Due", data.due, (value) => updateData({ due: value }));
         renderDatePicker(container, "Scheduled", data.scheduled, (value) => updateData({ scheduled: value }));
         renderDatePicker(container, "Start", data.start, (value) => updateData({ start: value }));
+        wizard.focusNext();
       },
-      validate: (data) => validateDates(data),
+      validate: (data) => validateDates2(data),
       hasInput: (data) => [data.timespan, data.due, data.scheduled, data.start].some((v) => v.trim().length > 0)
     },
     {
@@ -4082,14 +3516,13 @@ function createKeyResultCommand(plugin) {
         new import_obsidian9.Setting(container).setClass("lifeui-wizard-no-border").setName("Related Objective").addDropdown((dropdown) => {
           dropdown.addOption("", "None");
           for (const f of candidates) {
-            dropdown.addOption(f.path, getDisplayName2(plugin, f));
+            dropdown.addOption(f.path, getDisplayName(plugin, f));
           }
           if (data.objective) dropdown.setValue(data.objective.path);
           dropdown.onChange((value) => {
             const file = value ? plugin.app.vault.getAbstractFileByPath(value) : null;
             updateData({ objective: file instanceof import_obsidian9.TFile ? file : null });
           });
-          if (data.objective) dropdown.setValue(data.objective.path);
         });
       },
       hasInput: (data) => data.objective !== null
@@ -4097,15 +3530,16 @@ function createKeyResultCommand(plugin) {
     {
       id: "link-projects",
       required: false,
-      render: (container, data, updateData) => {
+      render: (container, data, updateData, wizard) => {
         container.createEl("label", { cls: "lifeui-wizard-step-label lifeui-wizard-no-border", text: "Related Projects" });
         const candidates = findChildCandidates(plugin, "project", "key-result", plugin.settings.keyResultsFolder);
         new TokenInput(container, {
           candidates,
-          displayName: (f) => getDisplayName2(plugin, f),
+          displayName: (f) => getDisplayName(plugin, f),
           initialSelection: data.linkedProjects,
           onChange: (selected) => updateData({ linkedProjects: selected })
         });
+        wizard.focusCreate();
       },
       hasInput: (data) => data.linkedProjects.length > 0
     }
@@ -4177,7 +3611,7 @@ function renderTrackingHelp(container, tracking) {
 function renderTrackingDetails(container, data, updateData) {
   const existing = container.querySelectorAll(".lifeui-kr-manual-controls");
   Array.from(existing).forEach((el) => el.remove());
-  if (data.tracking !== "manual") return;
+  if (data.tracking !== "manual") return null;
   const wrapper = container.createDiv({ cls: "lifeui-kr-manual-controls" });
   new import_obsidian9.Setting(wrapper).setName("Direction").addDropdown((dropdown) => {
     dropdown.addOption("up", "Up");
@@ -4185,8 +3619,13 @@ function renderTrackingDetails(container, data, updateData) {
     dropdown.setValue(data.direction);
     dropdown.onChange((value) => updateData({ direction: value }));
   });
-  new import_obsidian9.Setting(wrapper).setName("Target").addText((text) => text.setValue(data.target).onChange((value) => updateData({ target: value })));
+  let targetInput = null;
+  new import_obsidian9.Setting(wrapper).setName("Target").addText((text) => {
+    text.setValue(data.target).onChange((value) => updateData({ target: value }));
+    targetInput = text.inputEl;
+  });
   new import_obsidian9.Setting(wrapper).setName("Progress").addText((text) => text.setValue(data.progress).onChange((value) => updateData({ progress: value })));
+  return targetInput;
 }
 function validateKeyResultName(plugin, name) {
   const trimmed = name.trim();
@@ -4204,27 +3643,27 @@ function validateTracking(data) {
     return "Tracking must be Auto or Manual.";
   }
   if (data.tracking === "manual") {
-    if (data.target.trim() && isNaN(Number(data.target))) return "Target must be a number.";
+    if (!data.target.trim()) return "Target is required for manual tracking.";
+    if (isNaN(Number(data.target))) return "Target must be a number.";
     if (data.progress.trim() && isNaN(Number(data.progress))) return "Progress must be a number.";
   }
   return null;
 }
-function validateDates(_data) {
+function validateDates2(_data) {
   return null;
 }
 
-// src/commands/create-objective.ts
+// src/commands/create-project.ts
 var import_obsidian10 = require("obsidian");
-function createObjectiveCommand(plugin) {
+function createProjectCommand(plugin, initialKeyResult) {
   const initialData = {
     name: "",
-    reason: "",
+    subtitle: "",
     timespan: "",
     due: "",
     scheduled: "",
     start: "",
-    area: null,
-    linkedKRs: []
+    keyResult: initialKeyResult != null ? initialKeyResult : null
   };
   const steps = [
     {
@@ -4235,151 +3674,30 @@ function createObjectiveCommand(plugin) {
           text.setValue(data.name).onChange((value) => updateData({ name: value }));
           text.inputEl.focus();
         });
-        new import_obsidian10.Setting(container).setName("Reason").setDesc("Why this objective matters").addText((text) => text.setValue(data.reason).onChange((value) => updateData({ reason: value })));
-      },
-      validate: (data) => validateObjectiveName(plugin, data.name),
-      hasInput: (data) => data.name.trim().length > 0 || data.reason.trim().length > 0
-    },
-    {
-      id: "timetable",
-      required: false,
-      render: (container, data, updateData) => {
-        renderTimespanPicker(container, data.timespan, (value) => updateData({ timespan: value }));
-        renderDatePicker(container, "Due", data.due, (value) => updateData({ due: value }));
-        renderDatePicker(container, "Scheduled", data.scheduled, (value) => updateData({ scheduled: value }));
-        renderDatePicker(container, "Start", data.start, (value) => updateData({ start: value }));
-      },
-      validate: (data) => validateDates2(data),
-      hasInput: (data) => [data.timespan, data.due, data.scheduled, data.start].some((v) => v.trim().length > 0)
-    },
-    {
-      id: "area",
-      required: false,
-      render: (container, data, updateData) => {
-        const candidates = findParentCandidates(plugin, "area", plugin.settings.areasFolder);
-        new import_obsidian10.Setting(container).setClass("lifeui-wizard-no-border").setName("Related Area").addDropdown((dropdown) => {
-          dropdown.addOption("", "None");
-          for (const f of candidates) {
-            dropdown.addOption(f.path, getDisplayName2(plugin, f));
-          }
-          if (data.area) dropdown.setValue(data.area.path);
-          dropdown.onChange((value) => {
-            updateData({ area: value ? plugin.app.vault.getAbstractFileByPath(value) : null });
-          });
-        });
-      },
-      hasInput: (data) => data.area !== null
-    },
-    {
-      id: "link-key-results",
-      required: false,
-      render: (container, data, updateData) => {
-        container.createEl("label", { cls: "lifeui-wizard-step-label lifeui-wizard-no-border", text: "Related Key Results" });
-        const candidates = findChildCandidates(plugin, "key-result", "objective", plugin.settings.objectivesFolder);
-        new TokenInput(container, {
-          candidates,
-          displayName: (f) => getDisplayName2(plugin, f),
-          initialSelection: data.linkedKRs,
-          onChange: (selected) => updateData({ linkedKRs: selected })
-        });
-      },
-      hasInput: (data) => data.linkedKRs.length > 0
-    }
-  ];
-  new WizardModal(plugin.app, plugin, "Create Objective", steps, initialData, async (data) => {
-    const plainName = data.name.trim();
-    const fileName = `${getDatePrefix()}${plainName}.md`;
-    const folderPath = (0, import_obsidian10.normalizePath)(plugin.settings.objectivesFolder);
-    const file = await createNoteFromTemplateOrInline(plugin, {
-      folderPath,
-      fileName,
-      noteType: "objective",
-      templatePath: plugin.settings.objectiveTemplate,
-      templateValues: {
-        name: plainName,
-        aliases: `["${plainName}"]`,
-        object: "objective",
-        reason: data.reason,
-        timespan: data.timespan,
-        due: data.due,
-        scheduled: data.scheduled,
-        start: data.start,
-        done: "",
-        cancelled: "",
-        created: getToday(),
-        parent: data.area ? buildParentWikilink(data.area.basename) : "",
-        status: "unprocessed"
-      }
-    });
-    await applyFrontMatter(plugin, file, {
-      aliases: [plainName],
-      object: "objective",
-      reason: data.reason,
-      timespan: data.timespan,
-      due: data.due,
-      scheduled: data.scheduled,
-      start: data.start,
-      done: "",
-      cancelled: "",
-      created: getToday(),
-      parent: data.area ? buildParentWikilink(data.area.basename) : "",
-      status: "unprocessed"
-    });
-    for (const child of data.linkedKRs) {
-      await applyFrontMatter(plugin, child, { parent: buildParentWikilink(file.basename) });
-    }
-    openNote(plugin, file);
-  }).open();
-}
-function validateObjectiveName(plugin, name) {
-  const trimmed = name.trim();
-  if (!trimmed) return "Name is required.";
-  const fileName = `${getDatePrefix()}${trimmed}.md`;
-  const folderPath = (0, import_obsidian10.normalizePath)(plugin.settings.objectivesFolder);
-  const fullPath = (0, import_obsidian10.normalizePath)(`${folderPath}/${fileName}`);
-  if (plugin.app.vault.getAbstractFileByPath(fullPath)) {
-    return `A file named "${fileName}" already exists in ${folderPath}.`;
-  }
-  return null;
-}
-function validateDates2(_data) {
-  return null;
-}
-
-// src/commands/create-project.ts
-var import_obsidian11 = require("obsidian");
-function createProjectCommand(plugin) {
-  const initialData = {
-    name: "",
-    subtitle: "",
-    timespan: "",
-    due: "",
-    scheduled: "",
-    start: "",
-    keyResult: null
-  };
-  const steps = [
-    {
-      id: "name",
-      required: true,
-      render: (container, data, updateData) => {
-        new import_obsidian11.Setting(container).setName("Name*").setDesc("Required").addText((text) => {
-          text.setValue(data.name).onChange((value) => updateData({ name: value }));
-          text.inputEl.focus();
-        });
-        new import_obsidian11.Setting(container).setName("Subtitle").setDesc("How this project will be accomplished").addText((text) => text.setValue(data.subtitle).onChange((value) => updateData({ subtitle: value })));
       },
       validate: (data) => validateProjectName(plugin, data.name),
-      hasInput: (data) => data.name.trim().length > 0 || data.subtitle.trim().length > 0
+      hasInput: (data) => data.name.trim().length > 0
+    },
+    {
+      id: "subtitle",
+      required: false,
+      render: (container, data, updateData) => {
+        new import_obsidian10.Setting(container).setName("Subtitle").setDesc("How this project will be accomplished").addText((text) => {
+          text.setValue(data.subtitle).onChange((value) => updateData({ subtitle: value }));
+          text.inputEl.focus();
+        });
+      },
+      hasInput: (data) => data.subtitle.trim().length > 0
     },
     {
       id: "timetable",
       required: false,
-      render: (container, data, updateData) => {
+      render: (container, data, updateData, wizard) => {
         renderTimespanPicker(container, data.timespan, (value) => updateData({ timespan: value }));
         renderDatePicker(container, "Due", data.due, (value) => updateData({ due: value }));
         renderDatePicker(container, "Scheduled", data.scheduled, (value) => updateData({ scheduled: value }));
         renderDatePicker(container, "Start", data.start, (value) => updateData({ start: value }));
+        wizard.focusNext();
       },
       validate: (data) => validateDates3(data),
       hasInput: (data) => [data.timespan, data.due, data.scheduled, data.start].some((v) => v.trim().length > 0)
@@ -4387,18 +3705,19 @@ function createProjectCommand(plugin) {
     {
       id: "key-result",
       required: false,
-      render: (container, data, updateData) => {
+      render: (container, data, updateData, wizard) => {
         const candidates = findParentCandidates(plugin, "key-result", plugin.settings.keyResultsFolder);
-        new import_obsidian11.Setting(container).setClass("lifeui-wizard-no-border").setName("Related Key Result").addDropdown((dropdown) => {
+        new import_obsidian10.Setting(container).setClass("lifeui-wizard-no-border").setName("Related Key Result").addDropdown((dropdown) => {
           dropdown.addOption("", "None");
           for (const f of candidates) {
-            dropdown.addOption(f.path, getDisplayName2(plugin, f));
+            dropdown.addOption(f.path, getDisplayName(plugin, f));
           }
           if (data.keyResult) dropdown.setValue(data.keyResult.path);
           dropdown.onChange((value) => {
             updateData({ keyResult: value ? plugin.app.vault.getAbstractFileByPath(value) : null });
           });
         });
+        wizard.focusCreate();
       },
       hasInput: (data) => data.keyResult !== null
     }
@@ -4406,7 +3725,7 @@ function createProjectCommand(plugin) {
   new WizardModal(plugin.app, plugin, "Create Project", steps, initialData, async (data) => {
     const plainName = data.name.trim();
     const fileName = `${getDatePrefix()}${plainName}.md`;
-    const folderPath = (0, import_obsidian11.normalizePath)(plugin.settings.projectsFolder);
+    const folderPath = (0, import_obsidian10.normalizePath)(plugin.settings.projectsFolder);
     const file = await createNoteFromTemplateOrInline(plugin, {
       folderPath,
       fileName,
@@ -4449,8 +3768,8 @@ function validateProjectName(plugin, name) {
   const trimmed = name.trim();
   if (!trimmed) return "Name is required.";
   const fileName = `${getDatePrefix()}${trimmed}.md`;
-  const folderPath = (0, import_obsidian11.normalizePath)(plugin.settings.projectsFolder);
-  const fullPath = (0, import_obsidian11.normalizePath)(`${folderPath}/${fileName}`);
+  const folderPath = (0, import_obsidian10.normalizePath)(plugin.settings.projectsFolder);
+  const fullPath = (0, import_obsidian10.normalizePath)(`${folderPath}/${fileName}`);
   if (plugin.app.vault.getAbstractFileByPath(fullPath)) {
     return `A file named "${fileName}" already exists in ${folderPath}.`;
   }
@@ -4459,6 +3778,867 @@ function validateProjectName(plugin, name) {
 function validateDates3(_data) {
   return null;
 }
+
+// src/kanban/kanban-block.ts
+var STATUS_LANES = ["unprocessed", "prepared", "blocked", "activated", "completed", "discarded"];
+function createKanbanProcessor(plugin, registry) {
+  return (_source, el, ctx) => {
+    const filePath = ctx.sourcePath;
+    const render = () => renderKanban(plugin, el, filePath, registry);
+    render();
+    const child = new LifeUIKanbanChild(plugin, el, filePath, registry.register(filePath, render));
+    ctx.addChild(child);
+  };
+}
+var LifeUIKanbanChild = class extends import_obsidian11.MarkdownRenderChild {
+  constructor(_plugin, el, _filePath, cleanup) {
+    super(el);
+    this.cleanup = cleanup;
+  }
+  onunload() {
+    this.cleanup();
+  }
+};
+function isEditMode(el) {
+  return el.closest(".cm-editor") !== null;
+}
+function renderKanban(plugin, el, filePath, registry) {
+  const scrollToLane = el.dataset["scrollToLane"];
+  delete el.dataset["scrollToLane"];
+  el.empty();
+  const file = plugin.app.vault.getAbstractFileByPath(filePath);
+  if (!file || !(file instanceof import_obsidian11.TFile)) {
+    renderError(el, "Could not find the host note.");
+    return;
+  }
+  const cache = plugin.app.metadataCache.getFileCache(file);
+  if (!(cache == null ? void 0 : cache.frontmatter)) {
+    renderError(el, "lifeui-kanban: set object to goals, area, objective, key-result, or project in this note's properties.");
+    return;
+  }
+  const objectType = fmStr(cache.frontmatter["object"]).toLowerCase();
+  let depPaths = [];
+  const isEdit = isEditMode(el);
+  switch (objectType) {
+    case "goals":
+      depPaths = renderGoalsBoard(plugin, el, file, isEdit);
+      break;
+    case "area":
+      depPaths = renderStatusBoard(plugin, el, file, "objective", "Objectives", scrollToLane, isEdit);
+      break;
+    case "objective":
+      depPaths = renderStatusBoard(plugin, el, file, "key-result", "Key Results", scrollToLane, isEdit);
+      break;
+    case "key-result":
+      depPaths = renderStatusBoard(plugin, el, file, "project", "Projects", scrollToLane, isEdit);
+      break;
+    case "project":
+      renderProjectBreadcrumb(plugin, el, file);
+      break;
+    default:
+      renderError(el, "lifeui-kanban: set object to goals, area, objective, key-result, or project in this note's properties.");
+  }
+  registry.setDependencies(filePath, depPaths);
+}
+function renderGoalsBoard(plugin, el, hostFile, isEditMode2) {
+  var _a, _b, _c, _d, _e;
+  const areaNotes = getAreaNotes(plugin);
+  const allObjectives = getObjectiveNotes(plugin);
+  if (areaNotes.length === 0) {
+    renderGoalsEmptyBoard(plugin, el);
+    return [];
+  }
+  renderParentBreadcrumb(plugin, el, hostFile);
+  const board = el.createDiv({ cls: "lifeui-kanban-board lifeui-kanban-goals" });
+  if (isEditMode2) board.addClass("lifeui-read-only");
+  board.setAttribute("role", "region");
+  board.setAttribute("aria-label", "Goals board");
+  const displayNameCounts = /* @__PURE__ */ new Map();
+  for (const area of areaNotes) {
+    const name = getDisplayName2(area);
+    displayNameCounts.set(name, ((_a = displayNameCounts.get(name)) != null ? _a : 0) + 1);
+  }
+  const warnings = [];
+  const duplicateNames = [...displayNameCounts.entries()].filter(([, c]) => c > 1).map(([n]) => n);
+  if (duplicateNames.length > 0) {
+    warnings.push(`lifeui-kanban: duplicate area column headers found (${duplicateNames.join(", ")}). Disambiguating with folder path.`);
+  }
+  const objectivesByArea = /* @__PURE__ */ new Map();
+  const orphanedObjectives = [];
+  for (const obj of allObjectives) {
+    const parentProp = fmStr(obj.frontmatter["parent"]);
+    const linkTarget = extractWikilinkTarget(parentProp);
+    let matched = false;
+    if (linkTarget) {
+      const resolved = plugin.app.metadataCache.getFirstLinkpathDest(linkTarget, obj.file.path);
+      if (resolved) {
+        const areaExists = areaNotes.some((a) => a.file.path === resolved.path);
+        if (areaExists) {
+          const key = resolved.path;
+          if (!objectivesByArea.has(key)) objectivesByArea.set(key, []);
+          objectivesByArea.get(key).push(obj);
+          matched = true;
+        }
+      }
+    }
+    if (!matched) orphanedObjectives.push(obj);
+  }
+  if (orphanedObjectives.length > 0) {
+    warnings.push(`lifeui-kanban: ${orphanedObjectives.length} objective(s) have ambiguous parent links that could not be resolved in the expected folder.`);
+  }
+  for (const w of warnings) {
+    const warnEl = el.createDiv({ cls: "lifeui-kanban-warning" });
+    warnEl.createSpan({ cls: "lifeui-warning-icon", text: "\u26A0" });
+    warnEl.createSpan({ cls: "lifeui-warning-text", text: w });
+    el.insertBefore(warnEl, board);
+  }
+  if (orphanedObjectives.length > 0) {
+    const col = createGoalsColumn(plugin, board, "Uncategorized", orphanedObjectives, hostFile, null);
+    if (!isEditMode2) setupGoalsDrop(plugin, col, hostFile);
+  }
+  const sortedAreas = [...areaNotes].sort((a, b) => {
+    const na = getDisplayName2(a).toLowerCase();
+    const nb = getDisplayName2(b).toLowerCase();
+    return na < nb ? -1 : na > nb ? 1 : 0;
+  });
+  for (const area of sortedAreas) {
+    const displayName = getDisplayName2(area);
+    const isDuplicate = ((_b = displayNameCounts.get(displayName)) != null ? _b : 0) > 1;
+    const colLabel = isDuplicate ? `${displayName} (${(_d = (_c = area.file.parent) == null ? void 0 : _c.path) != null ? _d : ""})` : displayName;
+    const objectives = sortCardsByCreated((_e = objectivesByArea.get(area.file.path)) != null ? _e : []);
+    const col = createGoalsColumn(plugin, board, colLabel, objectives, hostFile, area.file);
+    if (!isEditMode2) setupGoalsDrop(plugin, col, hostFile);
+  }
+  if (allObjectives.length === 0) {
+    const notice = el.createDiv({ cls: "lifeui-kanban-empty-notice" });
+    notice.textContent = "No Objectives found. Use 'LifeUI: Create objective' to add one.";
+  }
+  return [
+    ...areaNotes.map((a) => a.file.path),
+    ...allObjectives.map((o) => o.file.path)
+  ];
+}
+function createGoalsColumn(plugin, board, label, objectives, hostFile, areaFile) {
+  var _a;
+  const col = board.createDiv({ cls: "lifeui-kanban-column" });
+  col.setAttribute("role", "list");
+  const header = col.createDiv({ cls: "lifeui-kanban-lane-header" });
+  header.createSpan({ cls: "lifeui-lane-label", text: label });
+  const badge = header.createSpan({ cls: "lifeui-lane-badge", text: `${objectives.length}` });
+  badge.setAttribute("aria-label", `${objectives.length} objectives`);
+  const cardList = col.createDiv({ cls: "lifeui-kanban-card-list" });
+  cardList.dataset["areaPath"] = (_a = areaFile == null ? void 0 : areaFile.path) != null ? _a : "";
+  if (objectives.length === 0) {
+    const placeholder = cardList.createDiv({ cls: "lifeui-kanban-empty-lane" });
+    const btn = placeholder.createEl("button", { text: "New Objective", cls: "lifeui-empty-lane-btn" });
+    btn.addEventListener("click", () => createObjectiveCommand(plugin, areaFile != null ? areaFile : void 0));
+  } else {
+    for (const obj of objectives) {
+      const card = buildObjectiveCard(plugin, obj, hostFile);
+      cardList.appendChild(card);
+    }
+  }
+  return col;
+}
+function setupGoalsDrop(plugin, col, _hostFile) {
+  const cardList = col.querySelector(".lifeui-kanban-card-list");
+  if (!cardList) return;
+  sortable_esm_default.create(cardList, {
+    group: "goals-board",
+    animation: 200,
+    handle: ".lifeui-drag-handle",
+    ghostClass: "lifeui-sortable-ghost",
+    dragClass: "lifeui-sortable-drag",
+    onEnd: async (evt) => {
+      var _a, _b, _c, _d;
+      if (evt.from === evt.to) return;
+      const cardEl = evt.item;
+      const notePath = (_a = cardEl.dataset["notePath"]) != null ? _a : "";
+      if (!notePath) return;
+      const destAreaPath = (_b = evt.to.dataset["areaPath"]) != null ? _b : "";
+      let newParent = "";
+      if (destAreaPath) {
+        const destAreaFile = plugin.app.vault.getAbstractFileByPath(destAreaPath);
+        if (destAreaFile instanceof import_obsidian11.TFile) {
+          newParent = `[[${destAreaFile.basename}]]`;
+        }
+      }
+      const noteFile = plugin.app.vault.getAbstractFileByPath(notePath);
+      if (!noteFile || !(noteFile instanceof import_obsidian11.TFile)) return;
+      try {
+        await plugin.app.fileManager.processFrontMatter(noteFile, (fm) => {
+          fm["parent"] = newParent;
+        });
+      } catch (e) {
+        renderError(col, `lifeui-kanban: could not save change \u2014 ${String(e)}. Card has been returned to its original position.`);
+        evt.from.insertBefore(cardEl, (_d = evt.from.children[(_c = evt.oldIndex) != null ? _c : 0]) != null ? _d : null);
+      }
+    }
+  });
+}
+function renderParentBreadcrumb(plugin, el, hostFile) {
+  var _a, _b;
+  const ancestors = [];
+  let current = hostFile;
+  const visited = /* @__PURE__ */ new Set();
+  while (true) {
+    if (visited.has(current.path)) break;
+    visited.add(current.path);
+    const cache = plugin.app.metadataCache.getFileCache(current);
+    const parentProp = fmStr((_a = cache == null ? void 0 : cache.frontmatter) == null ? void 0 : _a["parent"]).trim();
+    if (!parentProp) break;
+    const linkTarget = extractWikilinkTarget(parentProp);
+    if (!linkTarget) break;
+    const parentFile = plugin.app.metadataCache.getFirstLinkpathDest(linkTarget, current.path);
+    if (!parentFile) break;
+    const parentCache = plugin.app.metadataCache.getFileCache(parentFile);
+    const rawAliases = (_b = parentCache == null ? void 0 : parentCache.frontmatter) == null ? void 0 : _b["aliases"];
+    const displayName = Array.isArray(rawAliases) && typeof rawAliases[0] === "string" && rawAliases[0].trim() ? rawAliases[0].trim() : parentFile.basename;
+    ancestors.push({ name: displayName, file: parentFile });
+    current = parentFile;
+  }
+  const bar = el.createDiv({ cls: "lifeui-breadcrumb" });
+  bar.createSpan({ cls: "lifeui-breadcrumb-label", text: "Navigation: " });
+  if (ancestors.length > 0) {
+    ancestors.reverse();
+    for (let i = 0; i < ancestors.length; i++) {
+      const ancestor = ancestors[i];
+      if (i > 0) bar.createSpan({ cls: "lifeui-breadcrumb-sep", text: " \u203A " });
+      const link = bar.createSpan({ cls: "lifeui-breadcrumb-link", text: ancestor.name });
+      link.addEventListener("click", () => {
+        void plugin.app.workspace.openLinkText(ancestor.file.basename, "", false);
+      });
+    }
+    return;
+  }
+  const expected = getExpectedParentType(hostFile, plugin);
+  if (!expected) return;
+  const candidates = findParentCandidates(plugin, expected.type, expected.folder);
+  const prompt = bar.createSpan({ cls: "lifeui-breadcrumb-link lifeui-breadcrumb-missing", text: `Add ${expected.label} parent` });
+  prompt.addEventListener("click", () => {
+    new ParentSuggestModal(plugin.app, plugin, candidates, hostFile, expected.label, (selected) => {
+      void plugin.app.fileManager.processFrontMatter(hostFile, (fm) => {
+        fm["parent"] = buildParentWikilink(selected.basename);
+      });
+    }).open();
+  });
+}
+function getExpectedParentType(hostFile, plugin) {
+  var _a;
+  const cache = plugin.app.metadataCache.getFileCache(hostFile);
+  const objectType = fmStr((_a = cache == null ? void 0 : cache.frontmatter) == null ? void 0 : _a["object"]).toLowerCase();
+  switch (objectType) {
+    case "objective":
+      return { type: "area", folder: plugin.settings.areasFolder, label: "Area" };
+    case "key-result":
+      return { type: "objective", folder: plugin.settings.objectivesFolder, label: "Objective" };
+    case "project":
+      return { type: "key-result", folder: plugin.settings.keyResultsFolder, label: "Key Result" };
+    default:
+      return null;
+  }
+}
+var ParentSuggestModal = class extends import_obsidian11.FuzzySuggestModal {
+  constructor(app, plugin, candidates, hostFile, label, onSelect) {
+    super(app);
+    this.plugin = plugin;
+    this.candidates = candidates;
+    this.hostFile = hostFile;
+    this.label = label;
+    this.onSelect = onSelect;
+    this.setTitle(`Select ${label} parent`);
+    this.setPlaceholder(`Type to filter ${label.toLowerCase()} notes...`);
+  }
+  getItems() {
+    return this.candidates;
+  }
+  getItemText(file) {
+    return getDisplayName(this.plugin, file);
+  }
+  onChooseItem(file) {
+    this.onSelect(file);
+  }
+};
+function renderStatusBoard(plugin, el, hostFile, childType, childTypePlural, scrollToLane, isEditMode2 = false) {
+  var _a, _b, _c;
+  renderParentBreadcrumb(plugin, el, hostFile);
+  const children = resolveChildNotes(plugin, hostFile, childType);
+  if (children.length === 0) {
+    renderStatusEmptyBoard(plugin, el, hostFile, childType);
+    return [];
+  }
+  const view = el.createDiv({ cls: "lifeui-status-view" });
+  if (isEditMode2) view.addClass("lifeui-read-only");
+  view.setAttribute("role", "region");
+  view.setAttribute("aria-label", `${childTypePlural} board`);
+  const byLane = /* @__PURE__ */ new Map();
+  for (const lane of STATUS_LANES) byLane.set(lane, []);
+  for (const child of children) {
+    const rawStatus = fmStr(child.frontmatter["status"]).toLowerCase();
+    const lane = STATUS_LANES.includes(rawStatus) ? rawStatus : "unprocessed";
+    byLane.get(lane).push(child);
+  }
+  const unprocessedShelf = view.createDiv({ cls: "lifeui-shelf lifeui-shelf-unprocessed" });
+  const unprocessedCards = sortCardsByCreated((_a = byLane.get("unprocessed")) != null ? _a : []);
+  const unprocessedEl = createStatusLane(plugin, unprocessedShelf, "unprocessed", unprocessedCards, childType, hostFile);
+  unprocessedEl.addClass("lifeui-lane-multi-col");
+  if (!isEditMode2) setupStatusDrop(plugin, unprocessedEl, "unprocessed", hostFile);
+  const pipeline = view.createDiv({ cls: "lifeui-kanban-board lifeui-kanban-pipeline" });
+  pipeline.setAttribute("role", "group");
+  pipeline.setAttribute("aria-label", "Pipeline");
+  for (const lane of ["prepared", "blocked", "activated"]) {
+    const cards = sortCardsByCreated((_b = byLane.get(lane)) != null ? _b : []);
+    const laneEl = createStatusLane(plugin, pipeline, lane, cards, childType, hostFile);
+    if (!isEditMode2) setupStatusDrop(plugin, laneEl, lane, hostFile);
+  }
+  const outcomeGroup = view.createDiv({ cls: "lifeui-kanban-board lifeui-kanban-outcomes" });
+  for (const lane of ["completed", "discarded"]) {
+    const cards = sortCardsByCreated((_c = byLane.get(lane)) != null ? _c : []);
+    const laneEl = createStatusLane(plugin, outcomeGroup, lane, cards, childType, hostFile);
+    if (!isEditMode2) setupStatusDrop(plugin, laneEl, lane, hostFile);
+  }
+  if (scrollToLane) {
+    requestAnimationFrame(() => {
+      const target = view.querySelector(`[data-lane="${scrollToLane}"]`);
+      target == null ? void 0 : target.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    });
+  }
+  return children.map((c) => c.file.path);
+}
+function renderProjectBreadcrumb(plugin, el, hostFile) {
+  renderParentBreadcrumb(plugin, el, hostFile);
+}
+function createStatusLane(plugin, board, lane, cards, childType, hostFile) {
+  const laneEl = board.createDiv({ cls: `lifeui-kanban-lane lifeui-lane-${lane}` });
+  laneEl.setAttribute("role", "list");
+  laneEl.dataset["lane"] = lane;
+  const header = laneEl.createDiv({ cls: "lifeui-kanban-lane-header" });
+  header.createSpan({ cls: "lifeui-lane-label", text: lane });
+  if (lane === "unprocessed") {
+    const label = childType === "objective" ? "New Objective" : childType === "key-result" ? "New Key Result" : "New Project";
+    const btn = header.createEl("button", { text: label, cls: "lifeui-lane-new-btn" });
+    btn.addEventListener("click", () => {
+      if (childType === "objective") createObjectiveCommand(plugin, hostFile);
+      else if (childType === "key-result") createKeyResultCommand(plugin, hostFile);
+      else createProjectCommand(plugin, hostFile);
+    });
+  }
+  const badge = header.createSpan({ cls: "lifeui-lane-badge", text: `${cards.length}` });
+  badge.setAttribute("aria-label", `${cards.length} ${childType} notes in ${lane}`);
+  const cardList = laneEl.createDiv({ cls: "lifeui-kanban-card-list" });
+  if (cards.length === 0) {
+    const placeholder = cardList.createDiv({ cls: "lifeui-kanban-empty-lane" });
+    placeholder.textContent = "No items";
+  } else {
+    for (const card of cards) {
+      const cardEl = buildCard(plugin, card, childType, hostFile);
+      cardList.appendChild(cardEl);
+    }
+  }
+  return laneEl;
+}
+function setupStatusDrop(plugin, laneEl, _lane, _hostFile) {
+  var _a;
+  const cardList = laneEl.querySelector(".lifeui-kanban-card-list");
+  if (!cardList) return;
+  const scrollContainer = (_a = laneEl.closest(".lifeui-kanban-pipeline, .lifeui-kanban-outcomes")) != null ? _a : void 0;
+  const isMobile = document.body.classList.contains("is-mobile");
+  let edgeScrollRaf = 0;
+  function startEdgeScroll(clientX) {
+    if (!scrollContainer) return;
+    const rect = scrollContainer.getBoundingClientRect();
+    const zone = 60;
+    const speed = 10;
+    let delta = 0;
+    if (clientX < rect.left + zone) {
+      delta = -speed * (1 - (clientX - rect.left) / zone);
+    } else if (clientX > rect.right - zone) {
+      delta = speed * (1 - (rect.right - clientX) / zone);
+    }
+    if (delta !== 0) scrollContainer.scrollLeft += delta;
+    edgeScrollRaf = requestAnimationFrame(() => startEdgeScroll(clientX));
+  }
+  function stopEdgeScroll() {
+    cancelAnimationFrame(edgeScrollRaf);
+    edgeScrollRaf = 0;
+  }
+  let lastClientX = 0;
+  const onPointerMove = (e) => {
+    lastClientX = e.clientX;
+    stopEdgeScroll();
+    startEdgeScroll(lastClientX);
+  };
+  sortable_esm_default.create(cardList, {
+    group: "status-board",
+    animation: 200,
+    handle: ".lifeui-drag-handle",
+    ghostClass: "lifeui-sortable-ghost",
+    dragClass: "lifeui-sortable-drag",
+    forceFallback: isMobile,
+    onStart: () => {
+      if (scrollContainer) scrollContainer.setCssProps({ "scroll-snap-type": "none" });
+      document.addEventListener("pointermove", onPointerMove);
+    },
+    onEnd: async (evt) => {
+      var _a2, _b, _c, _d, _e;
+      stopEdgeScroll();
+      document.removeEventListener("pointermove", onPointerMove);
+      if (scrollContainer) scrollContainer.setCssProps({ "scroll-snap-type": "" });
+      if (evt.from === evt.to) return;
+      const cardEl = evt.item;
+      const notePath = (_a2 = cardEl.dataset["notePath"]) != null ? _a2 : "";
+      if (!notePath) return;
+      const destLane = (_c = (_b = evt.to.closest("[data-lane]")) == null ? void 0 : _b.dataset["lane"]) != null ? _c : "";
+      if (!STATUS_LANES.includes(destLane)) return;
+      const targetLane = destLane;
+      const noteFile = plugin.app.vault.getAbstractFileByPath(notePath);
+      if (!noteFile || !(noteFile instanceof import_obsidian11.TFile)) return;
+      let boardRoot = laneEl.parentElement;
+      while (boardRoot && !boardRoot.classList.contains("lifeui-status-view")) {
+        boardRoot = boardRoot.parentElement;
+      }
+      if (boardRoot == null ? void 0 : boardRoot.parentElement) boardRoot.parentElement.dataset["scrollToLane"] = targetLane;
+      try {
+        await plugin.app.fileManager.processFrontMatter(noteFile, (fm) => {
+          fm["status"] = targetLane;
+          if (targetLane === "completed") {
+            fm["done"] = window.moment().format("YYYY-MM-DD");
+            fm["cancelled"] = "";
+          } else if (targetLane === "discarded") {
+            fm["cancelled"] = window.moment().format("YYYY-MM-DD");
+            fm["done"] = "";
+          }
+        });
+      } catch (e) {
+        renderError(laneEl, `lifeui-kanban: could not save change \u2014 ${String(e)}. Card has been returned to its original position.`);
+        evt.from.insertBefore(cardEl, (_e = evt.from.children[(_d = evt.oldIndex) != null ? _d : 0]) != null ? _e : null);
+      }
+    }
+  });
+}
+function buildObjectiveCard(plugin, obj, hostFile) {
+  const fm = obj.frontmatter;
+  const card = createCardShell(obj);
+  appendField(card, getDisplayName2(obj), "lifeui-card-title");
+  const status = fmStr(fm["status"]).trim().toLowerCase();
+  if (status) {
+    card.createDiv({ cls: `lifeui-card-status-row` }).createSpan({ cls: `lifeui-card-status-pill lifeui-status-${status}`, text: status });
+  }
+  const reason = fmStr(fm["reason"]).trim();
+  if (reason) appendField(card, reason, "lifeui-card-field lifeui-card-reason");
+  appendTimespanFields(card, fm);
+  appendMiniKrBar(plugin, card, obj.file);
+  appendKrChildrenList(plugin, card, obj.file);
+  setupCardClick(plugin, card, obj.file, hostFile);
+  return card;
+}
+function buildCard(plugin, ref, childType, hostFile) {
+  const fm = ref.frontmatter;
+  const card = createCardShell(ref);
+  appendField(card, getDisplayName2(ref), "lifeui-card-title");
+  switch (childType) {
+    case "objective": {
+      const reason = fmStr(fm["reason"]).trim();
+      if (reason) appendField(card, reason, "lifeui-card-field lifeui-card-reason");
+      appendTimespanFields(card, fm);
+      appendMiniKrBar(plugin, card, ref.file);
+      appendKrChildrenList(plugin, card, ref.file);
+      break;
+    }
+    case "key-result": {
+      appendTimespanFields(card, fm);
+      appendMiniKrProgressBar(plugin, card, ref.file, fm);
+      appendProjectChildrenList(plugin, card, ref.file);
+      break;
+    }
+    case "project": {
+      const subtitle = fmStr(fm["subtitle"]).trim();
+      if (subtitle) appendField(card, subtitle, "lifeui-card-field lifeui-card-subtitle");
+      appendTimespanFields(card, fm);
+      appendMiniTaskBar(plugin, card, ref.file);
+      break;
+    }
+  }
+  setupCardClick(plugin, card, ref.file, hostFile);
+  return card;
+}
+function createCardShell(ref) {
+  const card = document.createElement("div");
+  card.className = "lifeui-kanban-card";
+  card.setAttribute("role", "listitem");
+  card.dataset["notePath"] = ref.file.path;
+  const header = card.createDiv({ cls: "lifeui-card-header" });
+  const handle = header.createDiv({ cls: "lifeui-drag-handle" });
+  handle.setAttribute("aria-label", "Drag to move");
+  handle.textContent = "\u283F";
+  header.createDiv({ cls: "lifeui-card-title lifeui-card-title-slot" });
+  return card;
+}
+function appendField(parent, text, cls) {
+  if (cls.includes("lifeui-card-title")) {
+    const slot = parent.querySelector(".lifeui-card-title-slot");
+    if (slot) {
+      slot.textContent = text;
+      return;
+    }
+  }
+  const el = parent.createDiv({ cls });
+  el.textContent = text;
+}
+function appendTimespanFields(card, fm) {
+  const fields = [
+    ["timespan", "Timespan"],
+    ["due", "Due"],
+    ["scheduled", "Sched"],
+    ["start", "Start"]
+  ];
+  for (const [key, label] of fields) {
+    const val = fmStr(fm[key]).trim();
+    if (!val) continue;
+    const row = card.createDiv({ cls: "lifeui-card-field lifeui-card-date-field" });
+    row.createSpan({ cls: "lifeui-card-field-label", text: label });
+    row.createSpan({ cls: "lifeui-card-field-value", text: val });
+  }
+}
+function appendMiniKrBar(plugin, card, objFile) {
+  const krs = resolveChildNotes(plugin, objFile, "key-result");
+  const total = krs.length;
+  const completed = krs.filter((k) => fmStr(k.frontmatter["status"]).toLowerCase() === "completed").length;
+  const pct = total > 0 ? Math.round(completed / total * 100) : 0;
+  const bar = card.createEl("progress", { cls: "lifeui-card-mini-bar" });
+  bar.value = pct;
+  bar.max = 100;
+  bar.setAttribute("aria-label", `KR progress: ${pct}%`);
+  const barRow = card.createDiv({ cls: "lifeui-card-mini-bar-row" });
+  barRow.createSpan({ cls: "lifeui-mini-pct", text: `${pct}%` });
+  barRow.createSpan({ cls: "lifeui-mini-fraction", text: `${completed} / ${total}` });
+}
+function appendKrChildrenList(plugin, card, objFile) {
+  const krs = resolveChildNotes(plugin, objFile, "key-result");
+  if (krs.length === 0) return;
+  const list = card.createDiv({ cls: "lifeui-card-children-list" });
+  list.createDiv({ cls: "lifeui-card-children-heading", text: "Key Results" });
+  for (const kr of krs) {
+    appendChildLink(plugin, list, kr);
+  }
+}
+function appendMiniKrProgressBar(plugin, card, krFile, fm) {
+  var _a, _b, _c, _d;
+  const tracking = fmStr(fm["tracking"]).toLowerCase();
+  let pct = 0;
+  let centerLabel = "";
+  let fraction = "";
+  if (tracking === "manual") {
+    const target = Number((_a = fm["target"]) != null ? _a : 0);
+    const progress = Number((_b = fm["progress"]) != null ? _b : 0);
+    const dir = fmStr(fm["direction"] || "up").toLowerCase();
+    if (target > 0) {
+      if (dir === "down") {
+        pct = Math.round(Math.max(0, Math.min(100, (target - progress) / target * 100)));
+        centerLabel = "Down";
+      } else {
+        pct = Math.round(Math.max(0, Math.min(100, progress / target * 100)));
+        centerLabel = "Up";
+      }
+      fraction = `${progress} / ${target}`;
+    }
+  } else if (tracking === "auto") {
+    let done = 0;
+    let total = 0;
+    const cache = plugin.app.metadataCache.getFileCache(krFile);
+    const listItems = (_c = cache == null ? void 0 : cache.listItems) != null ? _c : [];
+    for (const item of listItems) {
+      if (item.task !== void 0) {
+        total++;
+        if (item.task === "x" || item.task === "X") done++;
+      }
+    }
+    const projects = resolveChildNotes(plugin, krFile, "project");
+    for (const p of projects) {
+      const pc = plugin.app.metadataCache.getFileCache(p.file);
+      for (const item of (_d = pc == null ? void 0 : pc.listItems) != null ? _d : []) {
+        if (item.task !== void 0) {
+          total++;
+          if (item.task === "x" || item.task === "X") done++;
+        }
+      }
+    }
+    pct = total > 0 ? Math.round(done / total * 100) : 0;
+    centerLabel = "Tasks";
+    fraction = `${done} / ${total}`;
+  } else {
+    return;
+  }
+  if (!fraction) return;
+  const bar = card.createEl("progress", { cls: "lifeui-card-mini-bar" });
+  bar.value = pct;
+  bar.max = 100;
+  bar.setAttribute("aria-label", `Progress: ${pct}%`);
+  const barRow = card.createDiv({ cls: "lifeui-card-mini-bar-row" });
+  barRow.createSpan({ cls: "lifeui-mini-pct", text: `${pct}%` });
+  if (tracking === "manual" && (centerLabel === "Up" || centerLabel === "Down")) {
+    const centerGroup = barRow.createDiv({ cls: "lifeui-progress-center-group lifeui-mini-center-group" });
+    const minusBtn = centerGroup.createEl("button", { cls: "lifeui-progress-btn lifeui-mini-progress-btn", text: "\u2212" });
+    minusBtn.setAttribute("aria-label", "Decrease progress");
+    const plusBtn = centerGroup.createEl("button", { cls: "lifeui-progress-btn lifeui-mini-progress-btn", text: "+" });
+    plusBtn.setAttribute("aria-label", "Increase progress");
+    centerGroup.createSpan({ cls: "lifeui-mini-center", text: centerLabel });
+    plusBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      void adjustProgress(plugin, krFile, 1);
+    });
+    minusBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      void adjustProgress(plugin, krFile, -1);
+    });
+  } else {
+    barRow.createSpan({ cls: "lifeui-mini-center", text: centerLabel });
+  }
+  barRow.createSpan({ cls: "lifeui-mini-fraction", text: fraction });
+}
+function appendProjectChildrenList(plugin, card, krFile) {
+  const projects = resolveChildNotes(plugin, krFile, "project");
+  if (projects.length === 0) return;
+  const list = card.createDiv({ cls: "lifeui-card-children-list" });
+  list.createDiv({ cls: "lifeui-card-children-heading", text: "Projects" });
+  for (const p of projects) {
+    appendChildLink(plugin, list, p);
+  }
+}
+function appendChildLink(plugin, list, ref) {
+  const item = list.createDiv({ cls: "lifeui-card-child-item" });
+  item.createSpan({ cls: "lifeui-card-child-bullet", text: "\u2022 " });
+  const link = item.createSpan({ cls: "lifeui-card-child-link", text: getDisplayName2(ref) });
+  link.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isCtrlCmd = e.ctrlKey || e.metaKey;
+    void plugin.app.workspace.openLinkText(ref.file.basename, "", isCtrlCmd ? "tab" : false);
+  });
+  const status = fmStr(ref.frontmatter["status"]).trim().toLowerCase();
+  if (status) {
+    item.createSpan({ cls: `lifeui-card-status-pill lifeui-child-status-pill lifeui-status-${status}`, text: status });
+  }
+}
+function appendMiniTaskBar(plugin, card, projectFile) {
+  var _a;
+  const cache = plugin.app.metadataCache.getFileCache(projectFile);
+  let done = 0;
+  let total = 0;
+  const listItems = (_a = cache == null ? void 0 : cache.listItems) != null ? _a : [];
+  for (const item of listItems) {
+    if (item.task !== void 0) {
+      total++;
+      if (item.task === "x" || item.task === "X") done++;
+    }
+  }
+  const pct = total > 0 ? Math.round(done / total * 100) : 0;
+  const bar = card.createEl("progress", { cls: "lifeui-card-mini-bar" });
+  bar.value = pct;
+  bar.max = 100;
+  bar.setAttribute("aria-label", `Task progress: ${pct}%`);
+  const barRow = card.createDiv({ cls: "lifeui-card-mini-bar-row" });
+  barRow.createSpan({ cls: "lifeui-mini-pct", text: `${pct}%` });
+  barRow.createSpan({ cls: "lifeui-mini-fraction", text: `${done} / ${total}` });
+}
+function setupCardClick(plugin, card, noteFile, _hostFile) {
+  card.addEventListener("click", (e) => {
+    const target = e.target;
+    if (target.classList.contains("lifeui-drag-handle")) return;
+    const isCtrlCmd = e.ctrlKey || e.metaKey;
+    void plugin.app.workspace.openLinkText(noteFile.basename, "", isCtrlCmd ? "tab" : false);
+  });
+}
+function renderGoalsEmptyBoard(plugin, el) {
+  const empty = el.createDiv({ cls: "lifeui-kanban-empty-board" });
+  empty.createDiv({ cls: "lifeui-empty-icon", text: "\u{1F4CB}" });
+  empty.createDiv({ cls: "lifeui-empty-label", text: "No Areas found. Use 'LifeUI: Create area' to add one." });
+  const button = empty.createEl("button", { text: "Create Area", cls: "mod-cta" });
+  button.addEventListener("click", () => {
+    createAreaCommand(plugin);
+  });
+}
+function renderStatusEmptyBoard(plugin, el, hostFile, childType) {
+  const empty = el.createDiv({ cls: "lifeui-kanban-empty-board" });
+  const childTypeLabel = childType === "objective" ? "Objectives" : childType === "key-result" ? "Key Results" : "Projects";
+  const commandLabel = childType === "objective" ? "objective" : childType === "key-result" ? "key result" : "project";
+  empty.createDiv({ cls: "lifeui-empty-icon", text: "\u{1F4CB}" });
+  empty.createDiv({ cls: "lifeui-empty-label", text: `No ${childTypeLabel} found. Use 'LifeUI: Create ${commandLabel}' to add one.` });
+  const buttonLabel = childType === "objective" ? "Objective" : childType === "key-result" ? "Key Result" : "Project";
+  const button = empty.createEl("button", { text: `Create ${buttonLabel}`, cls: "mod-cta" });
+  button.addEventListener("click", () => {
+    if (childType === "objective") {
+      createObjectiveCommand(plugin, hostFile);
+    } else if (childType === "key-result") {
+      createKeyResultCommand(plugin, hostFile);
+    } else {
+      createProjectCommand(plugin, hostFile);
+    }
+  });
+}
+function getAreaNotes(plugin) {
+  const results = [];
+  for (const f of plugin.app.vault.getMarkdownFiles()) {
+    const cache = plugin.app.metadataCache.getFileCache(f);
+    const fm = cache == null ? void 0 : cache.frontmatter;
+    if (!fm) continue;
+    if (fmStr(fm["object"]).toLowerCase() === "area") {
+      results.push({ file: f, frontmatter: fm });
+    }
+  }
+  return results;
+}
+function getObjectiveNotes(plugin) {
+  const results = [];
+  for (const f of plugin.app.vault.getMarkdownFiles()) {
+    const cache = plugin.app.metadataCache.getFileCache(f);
+    const fm = cache == null ? void 0 : cache.frontmatter;
+    if (!fm) continue;
+    if (fmStr(fm["object"]).toLowerCase() === "objective") {
+      results.push({ file: f, frontmatter: fm });
+    }
+  }
+  return results;
+}
+function getDisplayName2(ref) {
+  const aliases = ref.frontmatter["aliases"];
+  if (Array.isArray(aliases) && aliases.length > 0 && typeof aliases[0] === "string" && aliases[0].trim()) {
+    return aliases[0].trim();
+  }
+  return ref.file.basename;
+}
+function sortCardsByCreated(cards) {
+  return [...cards].sort((a, b) => {
+    const da = parseCreated(a);
+    const db = parseCreated(b);
+    if (db !== da) return db - da;
+    return a.file.basename.localeCompare(b.file.basename);
+  });
+}
+function parseCreated(ref) {
+  const created = fmStr(ref.frontmatter["created"]).trim();
+  if (created) {
+    const ts = Date.parse(created);
+    if (!isNaN(ts)) return ts;
+  }
+  return ref.file.stat.ctime;
+}
+
+// src/utils/note-listener.ts
+var NoteListenerRegistry = class {
+  constructor(app) {
+    this.app = app;
+    this.entries = /* @__PURE__ */ new Map();
+    /** depFilePath → set of host file paths that depend on it */
+    this.depMap = /* @__PURE__ */ new Map();
+    this.depVaultRef = null;
+    this.depMetaRef = null;
+  }
+  /**
+   * Register a renderer callback for the given file path.
+   * Returns an unregister function — call it from the codeblock's cleanup / ctx.addChild teardown.
+   */
+  register(filePath, callback) {
+    if (!this.entries.has(filePath)) {
+      this.entries.set(filePath, this.createEntry(filePath));
+    }
+    const entry = this.entries.get(filePath);
+    entry.callbacks.add(callback);
+    return () => this.unregister(filePath, callback);
+  }
+  /**
+   * Declare that changes to `depPath` should fire re-renders for `hostPath`.
+   * Call this after computing which child notes a codeblock depends on.
+   * Replaces the full dependency set for hostPath on each call.
+   */
+  setDependencies(hostPath, depPaths) {
+    for (const [, hosts] of this.depMap) {
+      hosts.delete(hostPath);
+    }
+    for (const dep of depPaths) {
+      if (!this.depMap.has(dep)) {
+        this.depMap.set(dep, /* @__PURE__ */ new Set());
+      }
+      this.depMap.get(dep).add(hostPath);
+    }
+    this.ensureDepListeners();
+  }
+  ensureDepListeners() {
+    if (this.depVaultRef !== null) return;
+    this.depVaultRef = this.app.vault.on("modify", (file) => {
+      this.fireHostsForDep(file.path);
+    });
+    this.depMetaRef = this.app.metadataCache.on("changed", (file) => {
+      this.fireHostsForDep(file.path);
+    });
+  }
+  fireHostsForDep(depPath) {
+    const hosts = this.depMap.get(depPath);
+    if (!hosts) return;
+    for (const hostPath of hosts) {
+      this.fireEntry(hostPath);
+    }
+  }
+  fireEntry(filePath) {
+    const entry = this.entries.get(filePath);
+    if (!entry) return;
+    if (entry.timerId !== null) clearTimeout(entry.timerId);
+    entry.timerId = setTimeout(() => {
+      entry.timerId = null;
+      for (const cb of entry.callbacks) {
+        try {
+          cb();
+        } catch (e) {
+        }
+      }
+    }, 300);
+  }
+  createEntry(filePath) {
+    const fire = () => this.fireEntry(filePath);
+    const metaRef = this.app.metadataCache.on("changed", (file) => {
+      if (file.path === filePath) fire();
+    });
+    const vaultRef = this.app.vault.on("modify", (file) => {
+      if (file.path === filePath) fire();
+    });
+    const deleteRef = this.app.vault.on("delete", (file) => {
+      if (file.path === filePath) this.teardownEntry(filePath);
+    });
+    return { callbacks: /* @__PURE__ */ new Set(), metaRef, vaultRef, deleteRef, timerId: null };
+  }
+  unregister(filePath, callback) {
+    const entry = this.entries.get(filePath);
+    if (!entry) return;
+    entry.callbacks.delete(callback);
+    if (entry.callbacks.size === 0) this.teardownEntry(filePath);
+  }
+  teardownEntry(filePath) {
+    const entry = this.entries.get(filePath);
+    if (!entry) return;
+    if (entry.timerId !== null) clearTimeout(entry.timerId);
+    this.app.metadataCache.offref(entry.metaRef);
+    this.app.vault.offref(entry.vaultRef);
+    this.app.vault.offref(entry.deleteRef);
+    this.entries.delete(filePath);
+    for (const [, hosts] of this.depMap) {
+      hosts.delete(filePath);
+    }
+  }
+  /** Call from Plugin.onunload() to release all listeners. */
+  teardownAll() {
+    for (const filePath of [...this.entries.keys()]) {
+      this.teardownEntry(filePath);
+    }
+    this.depMap.clear();
+    if (this.depVaultRef !== null) {
+      this.app.vault.offref(this.depVaultRef);
+      this.depVaultRef = null;
+    }
+    if (this.depMetaRef !== null) {
+      this.app.metadataCache.offref(this.depMetaRef);
+      this.depMetaRef = null;
+    }
+  }
+};
 
 // src/commands/create-goals.ts
 var import_obsidian12 = require("obsidian");
@@ -4587,6 +4767,12 @@ var MANAGED_TYPES = ["area", "objective", "key-result", "project"];
 function isManagedType(value) {
   return MANAGED_TYPES.includes(value);
 }
+function isFileInFolder2(file, folderPath) {
+  var _a, _b;
+  const normalized = (0, import_obsidian13.normalizePath)(folderPath);
+  const parentPath = (_b = (_a = file.parent) == null ? void 0 : _a.path) != null ? _b : "";
+  return parentPath === normalized || parentPath.startsWith(normalized + "/");
+}
 function registerRenameHandler(plugin, getExpectedFolder) {
   plugin.registerEvent(
     plugin.app.vault.on("rename", (abstractFile, oldPath) => {
@@ -4607,14 +4793,17 @@ async function handleRename(plugin, renamedFile, oldPath, getExpectedFolder) {
   await updateAliases(plugin, renamedFile, oldBasename, newBasename, objectType);
 }
 async function updateChildParentLinks(plugin, renamedFile, oldBasename, newBasename, getExpectedFolder) {
-  var _a;
+  var _a, _b;
   const allNotes = plugin.app.vault.getMarkdownFiles();
   const ambiguous = [];
   const toUpdate = [];
+  const renamedCache = plugin.app.metadataCache.getFileCache(renamedFile);
+  const renamedType = fmStr((_a = renamedCache == null ? void 0 : renamedCache.frontmatter) == null ? void 0 : _a.object).toLowerCase();
+  const expectedFolder = isManagedType(renamedType) ? getExpectedFolder(renamedType) : "";
   for (const note of allNotes) {
     if (note.path === renamedFile.path) continue;
     const nc = plugin.app.metadataCache.getFileCache(note);
-    const parentProp = fmStr((_a = nc == null ? void 0 : nc.frontmatter) == null ? void 0 : _a.parent);
+    const parentProp = fmStr((_b = nc == null ? void 0 : nc.frontmatter) == null ? void 0 : _b.parent);
     if (!parentProp) continue;
     const wikilinkMatch = parentProp.match(/\[\[([^\]|]+)(?:\|[^\]]+)?]]/);
     if (!wikilinkMatch) continue;
@@ -4628,9 +4817,16 @@ async function updateChildParentLinks(plugin, renamedFile, oldBasename, newBasen
       const sameNameCandidates = allNotes.filter(
         (f) => f.basename === oldBasename && f.path !== renamedFile.path
       );
-      if (sameNameCandidates.length > 0) {
-        ambiguous.push(note.basename);
+      if (sameNameCandidates.length === 0) continue;
+      if (expectedFolder) {
+        const renamedInFolder = isFileInFolder2(renamedFile, expectedFolder);
+        const resolvedInFolder = isFileInFolder2(resolved, expectedFolder);
+        if (renamedInFolder && !resolvedInFolder) {
+          toUpdate.push(note);
+          continue;
+        }
       }
+      ambiguous.push(note.basename);
       continue;
     }
     toUpdate.push(note);

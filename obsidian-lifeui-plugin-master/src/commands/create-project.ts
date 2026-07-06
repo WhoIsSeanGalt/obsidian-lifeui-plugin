@@ -24,7 +24,7 @@ interface ProjectData {
 	keyResult: TFile | null;
 }
 
-export function createProjectCommand(plugin: LifeUIPlugin): void {
+export function createProjectCommand(plugin: LifeUIPlugin, initialKeyResult?: TFile): void {
 	const initialData: ProjectData = {
 		name: '',
 		subtitle: '',
@@ -32,7 +32,7 @@ export function createProjectCommand(plugin: LifeUIPlugin): void {
 		due: '',
 		scheduled: '',
 		start: '',
-		keyResult: null,
+		keyResult: initialKeyResult ?? null,
 	};
 
 	const steps: WizardStep<ProjectData>[] = [
@@ -42,27 +42,38 @@ export function createProjectCommand(plugin: LifeUIPlugin): void {
 			render: (container, data, updateData) => {
 				new Setting(container)
 					.setName('Name*')
-				.setDesc('Required')
-				.addText((text) => {
+					.setDesc('Required')
+					.addText((text) => {
 						text.setValue(data.name).onChange((value) => updateData({ name: value }));
 						text.inputEl.focus();
 					});
+			},
+			validate: (data) => validateProjectName(plugin, data.name),
+			hasInput: (data) => data.name.trim().length > 0,
+		},
+		{
+			id: 'subtitle',
+			required: false,
+			render: (container, data, updateData) => {
 				new Setting(container)
 					.setName('Subtitle')
 					.setDesc('How this project will be accomplished')
-					.addText((text) => text.setValue(data.subtitle).onChange((value) => updateData({ subtitle: value })));
+					.addText((text) => {
+						text.setValue(data.subtitle).onChange((value) => updateData({ subtitle: value }));
+						text.inputEl.focus();
+					});
 			},
-			validate: (data) => validateProjectName(plugin, data.name),
-			hasInput: (data) => data.name.trim().length > 0 || data.subtitle.trim().length > 0,
+			hasInput: (data) => data.subtitle.trim().length > 0,
 		},
 		{
 			id: 'timetable',
 			required: false,
-			render: (container, data, updateData) => {
+			render: (container, data, updateData, wizard) => {
 				renderTimespanPicker(container, data.timespan, (value) => updateData({ timespan: value }));
 				renderDatePicker(container, 'Due', data.due, (value) => updateData({ due: value }));
 				renderDatePicker(container, 'Scheduled', data.scheduled, (value) => updateData({ scheduled: value }));
 				renderDatePicker(container, 'Start', data.start, (value) => updateData({ start: value }));
+				wizard.focusNext();
 			},
 			validate: (data) => validateDates(data),
 			hasInput: (data) => [data.timespan, data.due, data.scheduled, data.start].some((v) => v.trim().length > 0),
@@ -70,7 +81,7 @@ export function createProjectCommand(plugin: LifeUIPlugin): void {
 		{
 			id: 'key-result',
 			required: false,
-			render: (container, data, updateData) => {
+			render: (container, data, updateData, wizard) => {
 				const candidates = findParentCandidates(plugin, 'key-result', plugin.settings.keyResultsFolder);
 				// eslint-disable-next-line obsidianmd/ui/sentence-case
 				new Setting(container).setClass('lifeui-wizard-no-border').setName('Related Key Result').addDropdown((dropdown) => {
@@ -83,6 +94,7 @@ export function createProjectCommand(plugin: LifeUIPlugin): void {
 						updateData({ keyResult: value ? (plugin.app.vault.getAbstractFileByPath(value) as TFile | null) : null });
 					});
 				});
+				wizard.focusCreate();
 			},
 			hasInput: (data) => data.keyResult !== null,
 		},

@@ -131,6 +131,22 @@
 	text-align: center;
 }
 
+.lifeui-lane-new-btn {
+	background: none;
+	border: none;
+	color: var(--color-accent);
+	cursor: pointer;
+	flex-shrink: 0;
+	font-size: var(--font-ui-small, 12px);
+	padding: 2px var(--size-4-3, 12px) 2px var(--size-4-3, 12px);
+	margin-right: var(--size-4-2, 8px);
+	white-space: nowrap;
+}
+
+.lifeui-lane-new-btn:hover {
+	text-decoration: underline;
+}
+
 /* ── Empty board ─────────────────────────────────────────────────────────── */
 
 .lifeui-kanban-empty-board {
@@ -158,6 +174,38 @@
 	font-size: var(--font-ui-small, 12px);
 	padding: var(--size-2-2, 4px) var(--size-2-3, 6px);
 	text-align: center;
+}
+
+/* ── Parent breadcrumb ───────────────────────────────────────────────────── */
+
+.lifeui-breadcrumb {
+	margin-bottom: var(--size-2-3, 6px);
+}
+
+.lifeui-breadcrumb-link {
+	color: var(--link-color, var(--text-accent));
+	cursor: pointer;
+	font-size: var(--font-ui-small, 12px);
+	text-decoration: var(--link-decoration, none);
+}
+
+.lifeui-breadcrumb-link:hover {
+	text-decoration: underline;
+}
+
+.lifeui-breadcrumb-missing {
+	font-style: italic;
+	opacity: 0.8;
+}
+
+.lifeui-breadcrumb-label {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small, 12px);
+}
+
+.lifeui-breadcrumb-sep {
+	color: var(--text-faint);
+	font-size: var(--font-ui-small, 12px);
 }
 
 /* ── Warning notice ──────────────────────────────────────────────────────── */
@@ -243,6 +291,38 @@ body.is-mobile .lifeui-drag-handle {
 .lifeui-drag-handle:active {
 	cursor: grabbing;
 }
+
+/* ── Status pill (Goals board card header) ────────────────────────────────── */
+
+.lifeui-card-status-row {
+	display: flex;
+	justify-content: flex-end;
+	margin-bottom: var(--size-2-1, 2px);
+}
+
+.lifeui-card-status-pill {
+	flex-shrink: 0;
+	display: inline-block;
+	font-size: var(--font-ui-smaller, 11px);
+	font-weight: 500;
+	padding: 1px 6px;
+	border-radius: 999px;
+	text-transform: capitalize;
+	white-space: nowrap;
+}
+
+.lifeui-child-status-pill {
+	margin-left: auto;
+	font-size: 10px;
+	padding: 0 5px;
+}
+
+.lifeui-status-unprocessed  { background: var(--color-base-30); color: var(--text-muted); }
+.lifeui-status-prepared     { background: #ffe0b0; color: #8a4a00; }
+.lifeui-status-blocked      { background: #ffd0d0; color: #9a1010; }
+.lifeui-status-activated    { background: #fff4b0; color: #7a6000; }
+.lifeui-status-completed    { background: #d0f0d0; color: #1a6a30; }
+.lifeui-status-discarded    { background: var(--color-base-25); color: var(--text-faint); }
 
 /* ── Card fields ──────────────────────────────────────────────────────────── */
 
@@ -333,6 +413,9 @@ body.is-mobile .lifeui-drag-handle {
 }
 
 .lifeui-card-child-item {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2, 4px);
 	font-size: var(--font-ui-smaller, 11px);
 	color: var(--text-faint);
 	padding-left: var(--size-2-2, 4px);
@@ -575,6 +658,19 @@ body.is-mobile .lifeui-kanban-card {
 
 .lifeui-wizard-footer-center {
 	text-align: center;
+}
+
+.lifeui-wizard-progress {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-4-2, 8px);
+}
+
+.lifeui-wizard-progress-icon {
+	--icon-size: var(--icon-size-m);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 }
 
 .lifeui-kr-tracking-toggle {

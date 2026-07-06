@@ -1,15 +1,21 @@
-import { MarkdownPostProcessorContext, MarkdownRenderChild, Plugin, TFile } from 'obsidian';
+import { App, FuzzySuggestModal, MarkdownPostProcessorContext, MarkdownRenderChild, Plugin, TFile } from 'obsidian';
 import Sortable from 'sortablejs';
 import { NoteListenerRegistry } from '../utils/note-listener';
 import { resolveChildNotes, ChildNoteRef, extractWikilinkTarget } from '../utils/parent-resolver';
 import { renderError, adjustProgress } from '../progress/progress-block';
 import { fmStr } from '../utils/fm-str';
+import type LifeUIPlugin from '../main';
+import { buildParentWikilink, findParentCandidates, getDisplayName as getNoteDisplayName } from '../commands/note-creation';
+import { createAreaCommand } from '../commands/create-area';
+import { createObjectiveCommand } from '../commands/create-objective';
+import { createKeyResultCommand } from '../commands/create-key-result';
+import { createProjectCommand } from '../commands/create-project';
 
 // PRD §2 Status lanes — all 6 always shown when board has cards
 const STATUS_LANES = ['unprocessed', 'prepared', 'blocked', 'activated', 'completed', 'discarded'] as const;
 type LaneStatus = typeof STATUS_LANES[number];
 
-export function createKanbanProcessor(plugin: Plugin, registry: NoteListenerRegistry) {
+export function createKanbanProcessor(plugin: LifeUIPlugin, registry: NoteListenerRegistry) {
 	return (_source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext) => {
 		const filePath = ctx.sourcePath;
 
@@ -38,7 +44,7 @@ function isEditMode(el: HTMLElement): boolean {
 	return el.closest('.cm-editor') !== null;
 }
 
-function renderKanban(plugin: Plugin, el: HTMLElement, filePath: string, registry: NoteListenerRegistry): void {
+function renderKanban(plugin: LifeUIPlugin, el: HTMLElement, filePath: string, registry: NoteListenerRegistry): void {
 	const scrollToLane = el.dataset['scrollToLane'];
 	delete el.dataset['scrollToLane'];
 
@@ -74,7 +80,7 @@ function renderKanban(plugin: Plugin, el: HTMLElement, filePath: string, registr
 			depPaths = renderStatusBoard(plugin, el, file, 'project', 'Projects', scrollToLane, isEdit);
 			break;
 		case 'project':
-			renderError(el, 'lifeui-kanban: no board available for object: project.');
+			renderProjectBreadcrumb(plugin, el, file);
 			break;
 		default:
 			renderError(el, 'lifeui-kanban: set object to goals, area, objective, key-result, or project in this note\'s properties.');
@@ -85,14 +91,16 @@ function renderKanban(plugin: Plugin, el: HTMLElement, filePath: string, registr
 
 // ─── Goals board ─────────────────────────────────────────────────────────────
 
-function renderGoalsBoard(plugin: Plugin, el: HTMLElement, hostFile: TFile, isEditMode: boolean): string[] {
+function renderGoalsBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile, isEditMode: boolean): string[] {
 	const areaNotes = getAreaNotes(plugin);
 	const allObjectives = getObjectiveNotes(plugin);
 
 	if (areaNotes.length === 0) {
-		renderEmptyBoard(el, 'Areas', 'area');
+		renderGoalsEmptyBoard(plugin, el);
 		return [];
 	}
+
+	renderParentBreadcrumb(plugin, el, hostFile);
 
 	const board = el.createDiv({ cls: 'lifeui-kanban-board lifeui-kanban-goals' });
 	if (isEditMode) board.addClass('lifeui-read-only');
@@ -185,7 +193,7 @@ function renderGoalsBoard(plugin: Plugin, el: HTMLElement, hostFile: TFile, isEd
 }
 
 function createGoalsColumn(
-	plugin: Plugin,
+	plugin: LifeUIPlugin,
 	board: HTMLElement,
 	label: string,
 	objectives: ChildNoteRef[],
@@ -205,7 +213,9 @@ function createGoalsColumn(
 
 	if (objectives.length === 0) {
 		const placeholder = cardList.createDiv({ cls: 'lifeui-kanban-empty-lane' });
-		placeholder.textContent = 'No items';
+		// eslint-disable-next-line obsidianmd/ui/sentence-case
+		const btn = placeholder.createEl('button', { text: 'New Objective', cls: 'lifeui-empty-lane-btn' });
+		btn.addEventListener('click', () => createObjectiveCommand(plugin, areaFile ?? undefined));
 	} else {
 		for (const obj of objectives) {
 			const card = buildObjectiveCard(plugin, obj, hostFile);
@@ -259,13 +269,116 @@ function setupGoalsDrop(plugin: Plugin, col: HTMLElement, _hostFile: TFile): voi
 	});
 }
 
+// ─── Parent breadcrumb ───────────────────────────────────────────────────────
+
+function renderParentBreadcrumb(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile): void {
+	// Walk up the ancestor chain collecting [displayName, TFile] pairs
+	const ancestors: Array<{ name: string; file: TFile }> = [];
+	let current: TFile = hostFile;
+	const visited = new Set<string>();
+
+	while (true) {
+		if (visited.has(current.path)) break; // cycle guard
+		visited.add(current.path);
+		const cache = plugin.app.metadataCache.getFileCache(current);
+		const parentProp = fmStr(cache?.frontmatter?.['parent']).trim();
+		if (!parentProp) break;
+		const linkTarget = extractWikilinkTarget(parentProp);
+		if (!linkTarget) break;
+		const parentFile = plugin.app.metadataCache.getFirstLinkpathDest(linkTarget, current.path);
+		if (!parentFile) break;
+		const parentCache = plugin.app.metadataCache.getFileCache(parentFile);
+		const rawAliases = parentCache?.frontmatter?.['aliases'] as unknown;
+		const displayName = (Array.isArray(rawAliases) && typeof rawAliases[0] === 'string' && rawAliases[0].trim())
+			? rawAliases[0].trim()
+			: parentFile.basename;
+		ancestors.push({ name: displayName, file: parentFile });
+		current = parentFile;
+	}
+
+	const bar = el.createDiv({ cls: 'lifeui-breadcrumb' });
+	bar.createSpan({ cls: 'lifeui-breadcrumb-label', text: 'Navigation: ' });
+
+	if (ancestors.length > 0) {
+		// Render outermost → innermost (closest parent last)
+		ancestors.reverse();
+		for (let i = 0; i < ancestors.length; i++) {
+			const ancestor = ancestors[i]!;
+			if (i > 0) bar.createSpan({ cls: 'lifeui-breadcrumb-sep', text: ' › ' });
+			const link = bar.createSpan({ cls: 'lifeui-breadcrumb-link', text: ancestor.name });
+			link.addEventListener('click', () => {
+				void plugin.app.workspace.openLinkText(ancestor.file.basename, '', false);
+			});
+		}
+		return;
+	}
+
+	// No parent link: offer a picker to connect a parent of the expected type
+	const expected = getExpectedParentType(hostFile, plugin);
+	if (!expected) return;
+
+	const candidates = findParentCandidates(plugin, expected.type, expected.folder);
+	const prompt = bar.createSpan({ cls: 'lifeui-breadcrumb-link lifeui-breadcrumb-missing', text: `Add ${expected.label} parent` });
+	prompt.addEventListener('click', () => {
+		new ParentSuggestModal(plugin.app, plugin, candidates, hostFile, expected.label, (selected) => {
+			void plugin.app.fileManager.processFrontMatter(hostFile, (fm: Record<string, unknown>) => {
+				fm['parent'] = buildParentWikilink(selected.basename);
+			});
+		}).open();
+	});
+}
+
+function getExpectedParentType(hostFile: TFile, plugin: LifeUIPlugin): { type: string; folder: string; label: string } | null {
+	const cache = plugin.app.metadataCache.getFileCache(hostFile);
+	const objectType = fmStr(cache?.frontmatter?.['object']).toLowerCase();
+	switch (objectType) {
+		case 'objective':
+			return { type: 'area', folder: plugin.settings.areasFolder, label: 'Area' };
+		case 'key-result':
+			return { type: 'objective', folder: plugin.settings.objectivesFolder, label: 'Objective' };
+		case 'project':
+			return { type: 'key-result', folder: plugin.settings.keyResultsFolder, label: 'Key Result' };
+		default:
+			return null;
+	}
+}
+
+class ParentSuggestModal extends FuzzySuggestModal<TFile> {
+	constructor(
+		app: App,
+		private readonly plugin: Plugin,
+		private readonly candidates: TFile[],
+		private readonly hostFile: TFile,
+		private readonly label: string,
+		private readonly onSelect: (file: TFile) => void,
+	) {
+		super(app);
+		this.setTitle(`Select ${label} parent`);
+		this.setPlaceholder(`Type to filter ${label.toLowerCase()} notes...`);
+	}
+
+	getItems(): TFile[] {
+		return this.candidates;
+	}
+
+	getItemText(file: TFile): string {
+		return getNoteDisplayName(this.plugin, file);
+	}
+
+	onChooseItem(file: TFile): void {
+		this.onSelect(file);
+	}
+}
+
 // ─── Status board (Area/Objective/KR) ────────────────────────────────────────
 
-function renderStatusBoard(plugin: Plugin, el: HTMLElement, hostFile: TFile, childType: string, childTypePlural: string, scrollToLane?: string, isEditMode = false): string[] {
+function renderStatusBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile, childType: string, childTypePlural: string, scrollToLane?: string, isEditMode = false): string[] {
+	renderParentBreadcrumb(plugin, el, hostFile);
+
 	const children = resolveChildNotes(plugin, hostFile, childType);
 
 	if (children.length === 0) {
-		renderEmptyBoard(el, childTypePlural, childType);
+		renderStatusEmptyBoard(plugin, el, hostFile, childType);
 		return [];
 	}
 
@@ -318,8 +431,14 @@ function renderStatusBoard(plugin: Plugin, el: HTMLElement, hostFile: TFile, chi
 	return children.map(c => c.file.path);
 }
 
+// ─── Project board ───────────────────────────────────────────────────────────
+
+function renderProjectBreadcrumb(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile): void {
+	renderParentBreadcrumb(plugin, el, hostFile);
+}
+
 function createStatusLane(
-	plugin: Plugin,
+	plugin: LifeUIPlugin,
 	board: HTMLElement,
 	lane: LaneStatus,
 	cards: ChildNoteRef[],
@@ -332,6 +451,19 @@ function createStatusLane(
 
 	const header = laneEl.createDiv({ cls: 'lifeui-kanban-lane-header' });
 	header.createSpan({ cls: 'lifeui-lane-label', text: lane });
+
+	if (lane === 'unprocessed') {
+		const label = childType === 'objective' ? 'New Objective'
+			: childType === 'key-result' ? 'New Key Result'
+			: 'New Project';
+		const btn = header.createEl('button', { text: label, cls: 'lifeui-lane-new-btn' });
+		btn.addEventListener('click', () => {
+			if (childType === 'objective') createObjectiveCommand(plugin, hostFile);
+			else if (childType === 'key-result') createKeyResultCommand(plugin, hostFile);
+			else createProjectCommand(plugin, hostFile);
+		});
+	}
+
 	const badge = header.createSpan({ cls: 'lifeui-lane-badge', text: `${cards.length}` });
 	badge.setAttribute('aria-label', `${cards.length} ${childType} notes in ${lane}`);
 
@@ -451,18 +583,17 @@ function buildObjectiveCard(plugin: Plugin, obj: ChildNoteRef, hostFile: TFile):
 
 	appendField(card, getDisplayName(obj), 'lifeui-card-title');
 
+	// Status pill on its own row directly below the title
+	const status = fmStr(fm['status']).trim().toLowerCase();
+	if (status) {
+		card.createDiv({ cls: `lifeui-card-status-row` })
+			.createSpan({ cls: `lifeui-card-status-pill lifeui-status-${status}`, text: status });
+	}
+
 	const reason = fmStr(fm['reason']).trim();
 	if (reason) appendField(card, reason, 'lifeui-card-field lifeui-card-reason');
 
 	appendTimespanFields(card, fm);
-
-	// Status shown on Goals board cards
-	const status = fmStr(fm['status']).trim().toLowerCase();
-	if (status) {
-		const statusEl = card.createDiv({ cls: 'lifeui-card-field lifeui-card-status' });
-		statusEl.createSpan({ cls: 'lifeui-card-field-label', text: 'Status' });
-		statusEl.createSpan({ cls: 'lifeui-card-field-value', text: status });
-	}
 
 	// Mini KR progress bar (always shown on Goals board Objective cards, even 0/0)
 	appendMiniKrBar(plugin, card, obj.file);
@@ -679,6 +810,10 @@ function appendChildLink(plugin: Plugin, list: HTMLElement, ref: ChildNoteRef): 
 		const isCtrlCmd = e.ctrlKey || e.metaKey;
 		void plugin.app.workspace.openLinkText(ref.file.basename, '', isCtrlCmd ? 'tab' : false);
 	});
+	const status = fmStr(ref.frontmatter['status']).trim().toLowerCase();
+	if (status) {
+		item.createSpan({ cls: `lifeui-card-status-pill lifeui-child-status-pill lifeui-status-${status}`, text: status });
+	}
 }
 
 function appendMiniTaskBar(plugin: Plugin, card: HTMLElement, projectFile: TFile): void {
@@ -720,12 +855,38 @@ function setupCardClick(plugin: Plugin, card: HTMLElement, noteFile: TFile, _hos
 
 // ─── Empty / utility ──────────────────────────────────────────────────────────
 
-function renderEmptyBoard(el: HTMLElement, typePlural: string, typeCmd: string): void {
+function renderGoalsEmptyBoard(plugin: LifeUIPlugin, el: HTMLElement): void {
 	const empty = el.createDiv({ cls: 'lifeui-kanban-empty-board' });
 	empty.createDiv({ cls: 'lifeui-empty-icon', text: '📋' });
-	empty.createDiv({
-		cls: 'lifeui-empty-label',
-		text: `No ${typePlural} found. Use 'LifeUI: Create ${typeCmd}' to add one.`,
+	empty.createDiv({ cls: 'lifeui-empty-label', text: "No Areas found. Use 'LifeUI: Create area' to add one." });
+	// eslint-disable-next-line obsidianmd/ui/sentence-case
+	const button = empty.createEl('button', { text: 'Create Area', cls: 'mod-cta' });
+	button.addEventListener('click', () => {
+		createAreaCommand(plugin);
+	});
+}
+
+function renderStatusEmptyBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile, childType: string): void {
+	const empty = el.createDiv({ cls: 'lifeui-kanban-empty-board' });
+	const childTypeLabel = childType === 'objective' ? 'Objectives'
+		: childType === 'key-result' ? 'Key Results'
+		: 'Projects';
+	const commandLabel = childType === 'objective' ? 'objective'
+		: childType === 'key-result' ? 'key result'
+		: 'project';
+	empty.createDiv({ cls: 'lifeui-empty-icon', text: '📋' });
+	empty.createDiv({ cls: 'lifeui-empty-label', text: `No ${childTypeLabel} found. Use 'LifeUI: Create ${commandLabel}' to add one.` });
+
+	const buttonLabel = childType === 'objective' ? 'Objective' : childType === 'key-result' ? 'Key Result' : 'Project';
+	const button = empty.createEl('button', { text: `Create ${buttonLabel}`, cls: 'mod-cta' });
+	button.addEventListener('click', () => {
+		if (childType === 'objective') {
+			createObjectiveCommand(plugin, hostFile);
+		} else if (childType === 'key-result') {
+			createKeyResultCommand(plugin, hostFile);
+		} else {
+			createProjectCommand(plugin, hostFile);
+		}
 	});
 }
 

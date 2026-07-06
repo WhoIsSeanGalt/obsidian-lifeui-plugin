@@ -86,6 +86,30 @@ parent: "[[2026-07-03 Run 50km in July]]"
 ---
 ```
 
+When created by the **LifeUI: Create project** command, the note body is generated with the following headings and codeblocks:
+
+```markdown
+# Running Plan Q3 2026
+
+```lifeui-progress
+```
+
+## Purpose
+
+## Outcome Visioning
+
+```lifeui-kanban
+```
+
+## Brainstorming
+
+## Organizing
+
+## Next Actions
+```
+
+The `lifeui-kanban` codeblock under **Outcome Visioning** renders the parent breadcrumb navigation (Project → Key Result → Objective → Area). If the Project has no `parent` link, the breadcrumb shows an **Add Key Result parent** link that opens a searchable picker to connect the Project to a Key Result.
+
 ---
 
 ## Key Properties
@@ -203,6 +227,72 @@ Your existing chhoumann **goal notes** map most naturally to LifeUI **Objectives
 | `Goal:: [[...]]` inline field | `parent: "[[...]]"` YAML property  | Copy value to `parent:` in frontmatter                                |
 | *(no equivalent)*           | `object: area`                       | Create Area notes as the new top layer                                |
 | `Progress:` / `Target:` on goal | `progress` / `target` on Key Result only | Move to KR notes; Objectives now auto-compute from KR `status`  |
+
+---
+
+## Running LifeUI Alongside chhoumann's System
+
+LifeUI is designed to coexist with chhoumann's QuickAdd + Dataview + MetaEdit + Kanban stack with zero conflicts. You can run all six community plugins alongside LifeUI in the same vault.
+
+### Why there is no collision
+
+- **Codeblock namespace** — LifeUI uses `lifeui-kanban` and `lifeui-progress` codeblock identifiers. These are completely distinct from the `dataviewjs` and `kanban-plugin` codeblocks used by chhoumann's system.
+- **Property namespace** — LifeUI reads and writes `object`, `parent`, `status`, `tracking`, `progress`, `target`, `timespan`, `due`, `scheduled`, `start`, `done`, `cancelled`, `created`, `aliases`. chhoumann's system uses `tags`, `Type`, `Goal::` (inline Dataview field), and MetaEdit-managed inline fields. None of these overlap.
+- **No tag mutation** — LifeUI never reads or writes `tags`. Your `#goal` and `#project` tags are untouched.
+- **Non-destructive writes** — LifeUI only writes properties it originates via its own creation commands or drag-and-drop interactions. It does not overwrite properties it did not create, except when syncing `parent` wikilinks after a note rename (see below).
+
+### Updating chhoumann DataviewJS queries to include LifeUI notes
+
+chhoumann's DataviewJS queries filter by tag:
+
+```js
+// chhoumann — finds project notes by tag
+const pages = dv.current().file.inlinks.where(p => dv.page(p.path).tags?.includes('project'));
+```
+
+LifeUI notes use `object: project` instead of a tag. To make those queries also surface LifeUI-created notes, extend the filter:
+
+```js
+// Updated — finds both chhoumann tag-based and LifeUI object-based project notes
+const pages = dv.current().file.inlinks.where(p => {
+    const mp = dv.page(p.path);
+    return mp.tags?.includes('project') || mp.object === 'project';
+});
+```
+
+Apply the same pattern for goal/objective queries (`mp.tags?.includes('goal') || mp.object === 'objective'`).
+
+### Status value mapping
+
+chhoumann's `status` values (`In Progress`, `Completed`, etc.) are different from LifeUI's six-lane values. Both can coexist on the same note — LifeUI reads its own status values case-insensitively and ignores any value it does not recognise (cards with unknown statuses fall into the **Unprocessed** lane). chhoumann's MetaEdit buttons write their own values and LifeUI's drag-and-drop writes its own — they do not interfere with each other unless you drag a card in LifeUI's kanban, which will overwrite `status` with a LifeUI value.
+
+### Notes shared by both systems
+
+The minimum set of properties needed on a note to work correctly in both systems simultaneously:
+
+```yaml
+---
+tags: goal          # chhoumann reads this
+object: objective   # LifeUI reads this
+parent: "[[Health & Fitness]]"  # LifeUI reads this; chhoumann ignores it
+Goal::              # chhoumann MetaEdit writes this; LifeUI ignores it
+status: activated   # LifeUI reads this; chhoumann MetaEdit reads/writes this
+---
+```
+
+---
+
+## Rename Handling
+
+When you rename an Area, Objective, Key Result, or Project note in Obsidian, LifeUI automatically updates the `parent` wikilink in all child notes that were linked to it:
+
+- `[[Old Name]]` → `[[New Name]]` in the `parent` property of every linked child.
+- Display text is preserved: `[[Old Name|My Label]]` → `[[New Name|My Label]]`.
+- **Date-prefix-only renames** (e.g. `2026-07-03 Improve Cardio` → `2026-08-01 Improve Cardio`) do not rewrite `aliases` — the plain name alias is already correct.
+- **Plain-name renames** (e.g. `2026-07-03 Improve Cardio` → `2026-07-03 Improve Endurance`) rewrite `aliases[0]` to the new plain name.
+- **Area renames** rewrite `aliases[0]` only if it currently matches the old basename (custom aliases are preserved).
+- **Folder-only moves** (basename unchanged) require no update and are skipped.
+- If two notes share the same basename and the correct parent cannot be determined, no writes are made and an Obsidian Notice lists the affected notes for manual review.
 
 ---
 

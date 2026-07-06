@@ -30,7 +30,7 @@ interface KeyResultData {
 	linkedProjects: TFile[];
 }
 
-export function createKeyResultCommand(plugin: LifeUIPlugin): void {
+export function createKeyResultCommand(plugin: LifeUIPlugin, initialObjective?: TFile): void {
 	const initialData: KeyResultData = {
 		name: '',
 		tracking: 'auto',
@@ -41,7 +41,7 @@ export function createKeyResultCommand(plugin: LifeUIPlugin): void {
 		due: '',
 		scheduled: '',
 		start: '',
-		objective: null,
+		objective: initialObjective ?? null,
 		linkedProjects: [],
 	};
 
@@ -75,22 +75,25 @@ export function createKeyResultCommand(plugin: LifeUIPlugin): void {
 								updateData({ tracking });
 								wizard.refreshTitle();
 								renderTrackingHelp(container, tracking);
-								renderTrackingDetails(container, { ...data, tracking }, updateData);
+								const targetInput = renderTrackingDetails(container, { ...data, tracking }, updateData);
+								if (tracking === 'manual') targetInput?.focus();
 							});
 					});
 				renderTrackingHelp(container, data.tracking);
 				renderTrackingDetails(container, data, updateData);
+				wizard.focusNext();
 			},
 			validate: (data) => validateTracking(data),
 		},
 		{
 			id: 'timetable',
 			required: false,
-			render: (container, data, updateData) => {
+			render: (container, data, updateData, wizard) => {
 				renderTimespanPicker(container, data.timespan, (value) => updateData({ timespan: value }));
 				renderDatePicker(container, 'Due', data.due, (value) => updateData({ due: value }));
 				renderDatePicker(container, 'Scheduled', data.scheduled, (value) => updateData({ scheduled: value }));
 				renderDatePicker(container, 'Start', data.start, (value) => updateData({ start: value }));
+				wizard.focusNext();
 			},
 			validate: (data) => validateDates(data),
 			hasInput: (data) => [data.timespan, data.due, data.scheduled, data.start].some((v) => v.trim().length > 0),
@@ -111,7 +114,6 @@ export function createKeyResultCommand(plugin: LifeUIPlugin): void {
 						const file = value ? plugin.app.vault.getAbstractFileByPath(value) : null;
 						updateData({ objective: file instanceof TFile ? file : null });
 					});
-					if (data.objective) dropdown.setValue(data.objective.path);
 				});
 			},
 			hasInput: (data) => data.objective !== null,
@@ -119,7 +121,7 @@ export function createKeyResultCommand(plugin: LifeUIPlugin): void {
 		{
 			id: 'link-projects',
 			required: false,
-			render: (container, data, updateData) => {
+			render: (container, data, updateData, wizard) => {
 				// eslint-disable-next-line obsidianmd/ui/sentence-case
 				container.createEl('label', { cls: 'lifeui-wizard-step-label lifeui-wizard-no-border', text: 'Related Projects' });
 				const candidates = findChildCandidates(plugin, 'project', 'key-result', plugin.settings.keyResultsFolder);
@@ -129,6 +131,7 @@ export function createKeyResultCommand(plugin: LifeUIPlugin): void {
 					initialSelection: data.linkedProjects,
 					onChange: (selected) => updateData({ linkedProjects: selected }),
 				});
+				wizard.focusCreate();
 			},
 			hasInput: (data) => data.linkedProjects.length > 0,
 		},
@@ -202,12 +205,12 @@ function renderTrackingHelp(container: HTMLElement, tracking: string): void {
 	container.createEl('p', { cls: 'lifeui-kr-help setting-item-description', text });
 }
 
-function renderTrackingDetails(container: HTMLElement, data: KeyResultData, updateData: (patch: Partial<KeyResultData>) => void): void {
+function renderTrackingDetails(container: HTMLElement, data: KeyResultData, updateData: (patch: Partial<KeyResultData>) => void): HTMLInputElement | null {
 	// Remove any previously rendered manual controls to avoid duplicates when toggling
 	const existing = container.querySelectorAll('.lifeui-kr-manual-controls');
 	Array.from(existing).forEach((el) => el.remove());
 
-	if (data.tracking !== 'manual') return;
+	if (data.tracking !== 'manual') return null;
 
 	const wrapper = container.createDiv({ cls: 'lifeui-kr-manual-controls' });
 	new Setting(wrapper)
@@ -218,12 +221,17 @@ function renderTrackingDetails(container: HTMLElement, data: KeyResultData, upda
 			dropdown.setValue(data.direction);
 			dropdown.onChange((value) => updateData({ direction: value }));
 		});
+	let targetInput: HTMLInputElement | null = null;
 	new Setting(wrapper)
 		.setName('Target')
-				.addText((text) => text.setValue(data.target).onChange((value) => updateData({ target: value })));
+				.addText((text) => {
+					text.setValue(data.target).onChange((value) => updateData({ target: value }));
+					targetInput = text.inputEl;
+				});
 	new Setting(wrapper)
 		.setName('Progress')
 				.addText((text) => text.setValue(data.progress).onChange((value) => updateData({ progress: value })));
+	return targetInput;
 }
 
 function validateKeyResultName(plugin: LifeUIPlugin, name: string): string | null {
@@ -243,7 +251,8 @@ function validateTracking(data: KeyResultData): string | null {
 		return 'Tracking must be Auto or Manual.';
 	}
 	if (data.tracking === 'manual') {
-		if (data.target.trim() && isNaN(Number(data.target))) return 'Target must be a number.';
+		if (!data.target.trim()) return 'Target is required for manual tracking.';
+		if (isNaN(Number(data.target))) return 'Target must be a number.';
 		if (data.progress.trim() && isNaN(Number(data.progress))) return 'Progress must be a number.';
 	}
 	return null;

@@ -20,7 +20,8 @@ This tests a project that should count task completion.
 
 ```lifeui-progress
 ```
-
+```lifeui-kanban
+```
 ## Expected Result
 - Orange progress bar (project type)
 - Shows "0 / 0 (0%)" initially (task parsing not implemented yet)

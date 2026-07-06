@@ -38,7 +38,7 @@ export function createAreaCommand(plugin: LifeUIPlugin): void {
 		{
 			id: 'link-objectives',
 			required: false,
-			render: (container, data, updateData) => {
+			render: (container, data, updateData, wizard) => {
 				// eslint-disable-next-line obsidianmd/ui/sentence-case
 				container.createEl('label', { cls: 'lifeui-wizard-step-label lifeui-wizard-no-border', text: 'Related Objectives' });
 				const candidates = findChildCandidates(plugin, 'objective', 'area', plugin.settings.areasFolder);
@@ -48,6 +48,7 @@ export function createAreaCommand(plugin: LifeUIPlugin): void {
 					initialSelection: data.linkedObjectives,
 					onChange: (selected) => updateData({ linkedObjectives: selected }),
 				});
+				wizard.focusCreate();
 			},
 			hasInput: (data) => data.linkedObjectives.length > 0,
 		},

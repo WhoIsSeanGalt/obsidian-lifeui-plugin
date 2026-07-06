@@ -10,7 +10,7 @@ done: 2026-07-05
 cancelled: ""
 created: 2026-07-04
 tracking: auto
-parent: "[[2026-07-04 Objective Progress Test]]"
+parent: "[[2026-07-04 Objective Progress Test|Objective Progress Test]]"
 status: prepared
 ---
 
