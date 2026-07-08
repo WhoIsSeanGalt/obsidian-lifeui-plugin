@@ -474,6 +474,27 @@ body.is-mobile .lifeui-kanban-column {
 	scroll-snap-align: center;
 }
 
+body.is-mobile .block-language-lifeui-kanban {
+	overflow-x: visible;
+}
+
+body.is-mobile .lifeui-kanban-goals {
+	flex-direction: row;
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	-webkit-overflow-scrolling: touch;
+	min-width: 0;
+	max-width: 100%;
+}
+
+body.is-mobile .lifeui-kanban-goals > .lifeui-kanban-column {
+	flex: 0 0 72vw;
+	min-width: 220px;
+	max-width: 72vw;
+	scroll-snap-align: start;
+}
+
 body.is-mobile .lifeui-shelf > .lifeui-kanban-lane {
 	flex: 1 1 auto;
 	max-width: 100%;

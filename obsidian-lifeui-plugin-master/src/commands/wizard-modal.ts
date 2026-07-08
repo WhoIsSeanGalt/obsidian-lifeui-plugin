@@ -47,7 +47,7 @@ export class WizardModal<T extends object> extends Modal {
 		const footerCenter = footer.createDiv({ cls: 'lifeui-wizard-footer-center' });
 		this.progressEl = footerCenter.createSpan({ cls: 'lifeui-wizard-progress' });
 		const footerRight = footer.createDiv({ cls: 'lifeui-wizard-footer-right' });
-		this.createBtn = footerRight.createEl('button', { text: 'Create', cls: 'mod-cta lifeui-wizard-create' });
+		this.createBtn = footerRight.createEl('button', { text: this.wizardTitle, cls: 'mod-cta lifeui-wizard-create' });
 		this.backBtn.addEventListener('click', () => this.goBack());
 		this.nextBtn.addEventListener('click', () => this.goNext());
 		this.createBtn.addEventListener('click', () => this.skipToSubmit());

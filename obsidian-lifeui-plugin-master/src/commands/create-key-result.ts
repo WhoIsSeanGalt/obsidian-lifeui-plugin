@@ -137,7 +137,7 @@ export function createKeyResultCommand(plugin: LifeUIPlugin, initialObjective?: 
 		},
 	];
 
-	new WizardModal(plugin.app, plugin, 'Create Key Result', steps, initialData, async (data) => {
+	new WizardModal(plugin.app, plugin, 'New Key Result', steps, initialData, async (data) => {
 		const plainName = data.name.trim();
 		const fileName = `${getDatePrefix()}${plainName}.md`;
 		const folderPath = normalizePath(plugin.settings.keyResultsFolder);

@@ -2843,7 +2843,7 @@ var WizardModal = class extends import_obsidian5.Modal {
     const footerCenter = footer.createDiv({ cls: "lifeui-wizard-footer-center" });
     this.progressEl = footerCenter.createSpan({ cls: "lifeui-wizard-progress" });
     const footerRight = footer.createDiv({ cls: "lifeui-wizard-footer-right" });
-    this.createBtn = footerRight.createEl("button", { text: "Create", cls: "mod-cta lifeui-wizard-create" });
+    this.createBtn = footerRight.createEl("button", { text: this.wizardTitle, cls: "mod-cta lifeui-wizard-create" });
     this.backBtn.addEventListener("click", () => this.goBack());
     this.nextBtn.addEventListener("click", () => this.goNext());
     this.createBtn.addEventListener("click", () => this.skipToSubmit());
@@ -3020,7 +3020,7 @@ function createAreaCommand(plugin) {
       hasInput: (data) => data.linkedObjectives.length > 0
     }
   ];
-  new WizardModal(plugin.app, plugin, "Create Area", steps, initialData, async (data) => {
+  new WizardModal(plugin.app, plugin, "New Area", steps, initialData, async (data) => {
     const name = data.name.trim();
     const folderPath = (0, import_obsidian6.normalizePath)(plugin.settings.areasFolder);
     const fileName = `${name}.md`;
@@ -3385,7 +3385,7 @@ function createObjectiveCommand(plugin, initialArea) {
       hasInput: (data) => data.linkedKRs.length > 0
     }
   ];
-  new WizardModal(plugin.app, plugin, "Create Objective", steps, initialData, async (data) => {
+  new WizardModal(plugin.app, plugin, "New Objective", steps, initialData, async (data) => {
     const plainName = data.name.trim();
     const fileName = `${getDatePrefix()}${plainName}.md`;
     const folderPath = (0, import_obsidian8.normalizePath)(plugin.settings.objectivesFolder);
@@ -3544,7 +3544,7 @@ function createKeyResultCommand(plugin, initialObjective) {
       hasInput: (data) => data.linkedProjects.length > 0
     }
   ];
-  new WizardModal(plugin.app, plugin, "Create Key Result", steps, initialData, async (data) => {
+  new WizardModal(plugin.app, plugin, "New Key Result", steps, initialData, async (data) => {
     const plainName = data.name.trim();
     const fileName = `${getDatePrefix()}${plainName}.md`;
     const folderPath = (0, import_obsidian9.normalizePath)(plugin.settings.keyResultsFolder);
@@ -3722,7 +3722,7 @@ function createProjectCommand(plugin, initialKeyResult) {
       hasInput: (data) => data.keyResult !== null
     }
   ];
-  new WizardModal(plugin.app, plugin, "Create Project", steps, initialData, async (data) => {
+  new WizardModal(plugin.app, plugin, "New Project", steps, initialData, async (data) => {
     const plainName = data.name.trim();
     const fileName = `${getDatePrefix()}${plainName}.md`;
     const folderPath = (0, import_obsidian10.normalizePath)(plugin.settings.projectsFolder);
@@ -3821,7 +3821,7 @@ function renderKanban(plugin, el, filePath, registry) {
   const isEdit = isEditMode(el);
   switch (objectType) {
     case "goals":
-      depPaths = renderGoalsBoard(plugin, el, file, isEdit);
+      depPaths = renderGoalsBoard(plugin, el, file, isEdit, scrollToLane);
       break;
     case "area":
       depPaths = renderStatusBoard(plugin, el, file, "objective", "Objectives", scrollToLane, isEdit);
@@ -3840,7 +3840,7 @@ function renderKanban(plugin, el, filePath, registry) {
   }
   registry.setDependencies(filePath, depPaths);
 }
-function renderGoalsBoard(plugin, el, hostFile, isEditMode2) {
+function renderGoalsBoard(plugin, el, hostFile, isEditMode2, scrollToArea) {
   var _a, _b, _c, _d, _e;
   const areaNotes = getAreaNotes(plugin);
   const allObjectives = getObjectiveNotes(plugin);
@@ -3911,7 +3911,13 @@ function renderGoalsBoard(plugin, el, hostFile, isEditMode2) {
   }
   if (allObjectives.length === 0) {
     const notice = el.createDiv({ cls: "lifeui-kanban-empty-notice" });
-    notice.textContent = "No Objectives found. Use 'LifeUI: Create objective' to add one.";
+    notice.textContent = "No Objectives found. Use 'LifeUI: New objective' to add one.";
+  }
+  if (scrollToArea) {
+    requestAnimationFrame(() => {
+      const target = board.querySelector(`[data-area-path="${scrollToArea}"]`);
+      target == null ? void 0 : target.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    });
   }
   return [
     ...areaNotes.map((a) => a.file.path),
@@ -3919,15 +3925,16 @@ function renderGoalsBoard(plugin, el, hostFile, isEditMode2) {
   ];
 }
 function createGoalsColumn(plugin, board, label, objectives, hostFile, areaFile) {
-  var _a;
+  var _a, _b;
   const col = board.createDiv({ cls: "lifeui-kanban-column" });
   col.setAttribute("role", "list");
+  col.dataset["areaPath"] = (_a = areaFile == null ? void 0 : areaFile.path) != null ? _a : "";
   const header = col.createDiv({ cls: "lifeui-kanban-lane-header" });
   header.createSpan({ cls: "lifeui-lane-label", text: label });
   const badge = header.createSpan({ cls: "lifeui-lane-badge", text: `${objectives.length}` });
   badge.setAttribute("aria-label", `${objectives.length} objectives`);
   const cardList = col.createDiv({ cls: "lifeui-kanban-card-list" });
-  cardList.dataset["areaPath"] = (_a = areaFile == null ? void 0 : areaFile.path) != null ? _a : "";
+  cardList.dataset["areaPath"] = (_b = areaFile == null ? void 0 : areaFile.path) != null ? _b : "";
   if (objectives.length === 0) {
     const placeholder = cardList.createDiv({ cls: "lifeui-kanban-empty-lane" });
     const btn = placeholder.createEl("button", { text: "New Objective", cls: "lifeui-empty-lane-btn" });
@@ -3941,21 +3948,59 @@ function createGoalsColumn(plugin, board, label, objectives, hostFile, areaFile)
   return col;
 }
 function setupGoalsDrop(plugin, col, _hostFile) {
+  var _a;
   const cardList = col.querySelector(".lifeui-kanban-card-list");
   if (!cardList) return;
+  const scrollContainer = (_a = col.closest(".lifeui-kanban-goals")) != null ? _a : void 0;
+  const isMobile = document.body.classList.contains("is-mobile");
+  let edgeScrollRaf = 0;
+  function startEdgeScroll(clientX) {
+    if (!scrollContainer) return;
+    const rect = scrollContainer.getBoundingClientRect();
+    const zone = 60;
+    const speed = 10;
+    let delta = 0;
+    if (clientX < rect.left + zone) {
+      delta = -speed * (1 - (clientX - rect.left) / zone);
+    } else if (clientX > rect.right - zone) {
+      delta = speed * (1 - (rect.right - clientX) / zone);
+    }
+    if (delta !== 0) scrollContainer.scrollLeft += delta;
+    edgeScrollRaf = requestAnimationFrame(() => startEdgeScroll(clientX));
+  }
+  function stopEdgeScroll() {
+    cancelAnimationFrame(edgeScrollRaf);
+    edgeScrollRaf = 0;
+  }
+  let lastClientX = 0;
+  const onPointerMove = (e) => {
+    lastClientX = e.clientX;
+    stopEdgeScroll();
+    startEdgeScroll(lastClientX);
+  };
   sortable_esm_default.create(cardList, {
     group: "goals-board",
     animation: 200,
     handle: ".lifeui-drag-handle",
     ghostClass: "lifeui-sortable-ghost",
     dragClass: "lifeui-sortable-drag",
+    forceFallback: isMobile,
+    onStart: () => {
+      if (scrollContainer) scrollContainer.setCssProps({ "scroll-snap-type": "none" });
+      document.addEventListener("pointermove", onPointerMove);
+    },
     onEnd: async (evt) => {
-      var _a, _b, _c, _d;
+      var _a2, _b, _c, _d;
+      stopEdgeScroll();
+      document.removeEventListener("pointermove", onPointerMove);
+      if (scrollContainer) scrollContainer.setCssProps({ "scroll-snap-type": "" });
       if (evt.from === evt.to) return;
       const cardEl = evt.item;
-      const notePath = (_a = cardEl.dataset["notePath"]) != null ? _a : "";
+      const notePath = (_a2 = cardEl.dataset["notePath"]) != null ? _a2 : "";
       if (!notePath) return;
       const destAreaPath = (_b = evt.to.dataset["areaPath"]) != null ? _b : "";
+      let boardRoot = col.closest(".lifeui-kanban-goals");
+      if (boardRoot == null ? void 0 : boardRoot.parentElement) boardRoot.parentElement.dataset["scrollToLane"] = destAreaPath;
       let newParent = "";
       if (destAreaPath) {
         const destAreaFile = plugin.app.vault.getAbstractFileByPath(destAreaPath);
@@ -4014,12 +4059,24 @@ function renderParentBreadcrumb(plugin, el, hostFile) {
   const expected = getExpectedParentType(hostFile, plugin);
   if (!expected) return;
   const candidates = findParentCandidates(plugin, expected.type, expected.folder);
-  const prompt = bar.createSpan({ cls: "lifeui-breadcrumb-link lifeui-breadcrumb-missing", text: `Add ${expected.label} parent` });
+  const prompt = bar.createSpan({ cls: "lifeui-breadcrumb-link lifeui-breadcrumb-missing", text: `Add related ${expected.label}` });
   prompt.addEventListener("click", () => {
     new ParentSuggestModal(plugin.app, plugin, candidates, hostFile, expected.label, (selected) => {
       void plugin.app.fileManager.processFrontMatter(hostFile, (fm) => {
         fm["parent"] = buildParentWikilink(selected.basename);
       });
+    }, () => {
+      switch (expected.type) {
+        case "area":
+          createAreaCommand(plugin);
+          break;
+        case "objective":
+          createObjectiveCommand(plugin);
+          break;
+        case "key-result":
+          createKeyResultCommand(plugin);
+          break;
+      }
     }).open();
   });
 }
@@ -4039,24 +4096,32 @@ function getExpectedParentType(hostFile, plugin) {
   }
 }
 var ParentSuggestModal = class extends import_obsidian11.FuzzySuggestModal {
-  constructor(app, plugin, candidates, hostFile, label, onSelect) {
+  constructor(app, plugin, candidates, hostFile, label, onSelect, onCreateNew) {
     super(app);
     this.plugin = plugin;
     this.candidates = candidates;
     this.hostFile = hostFile;
     this.label = label;
     this.onSelect = onSelect;
-    this.setTitle(`Select ${label} parent`);
+    this.onCreateNew = onCreateNew;
+    this.setTitle(`Select related ${label}`);
     this.setPlaceholder(`Type to filter ${label.toLowerCase()} notes...`);
   }
   getItems() {
-    return this.candidates;
+    return [{ kind: "new", label: this.label }, ...this.candidates];
   }
-  getItemText(file) {
-    return getDisplayName(this.plugin, file);
+  getItemText(item) {
+    if (item instanceof import_obsidian11.TFile) {
+      return getDisplayName(this.plugin, item);
+    }
+    return `New ${item.label}`;
   }
-  onChooseItem(file) {
-    this.onSelect(file);
+  onChooseItem(item) {
+    if (item instanceof import_obsidian11.TFile) {
+      this.onSelect(item);
+      return;
+    }
+    this.onCreateNew();
   }
 };
 function renderStatusBoard(plugin, el, hostFile, childType, childTypePlural, scrollToLane, isEditMode2 = false) {
@@ -4454,8 +4519,8 @@ function setupCardClick(plugin, card, noteFile, _hostFile) {
 function renderGoalsEmptyBoard(plugin, el) {
   const empty = el.createDiv({ cls: "lifeui-kanban-empty-board" });
   empty.createDiv({ cls: "lifeui-empty-icon", text: "\u{1F4CB}" });
-  empty.createDiv({ cls: "lifeui-empty-label", text: "No Areas found. Use 'LifeUI: Create area' to add one." });
-  const button = empty.createEl("button", { text: "Create Area", cls: "mod-cta" });
+  empty.createDiv({ cls: "lifeui-empty-label", text: "No Areas found. Use 'LifeUI: New area' to add one." });
+  const button = empty.createEl("button", { text: "New Area", cls: "mod-cta" });
   button.addEventListener("click", () => {
     createAreaCommand(plugin);
   });
@@ -4465,9 +4530,9 @@ function renderStatusEmptyBoard(plugin, el, hostFile, childType) {
   const childTypeLabel = childType === "objective" ? "Objectives" : childType === "key-result" ? "Key Results" : "Projects";
   const commandLabel = childType === "objective" ? "objective" : childType === "key-result" ? "key result" : "project";
   empty.createDiv({ cls: "lifeui-empty-icon", text: "\u{1F4CB}" });
-  empty.createDiv({ cls: "lifeui-empty-label", text: `No ${childTypeLabel} found. Use 'LifeUI: Create ${commandLabel}' to add one.` });
+  empty.createDiv({ cls: "lifeui-empty-label", text: `No ${childTypeLabel} found. Use 'LifeUI: New ${commandLabel}' to add one.` });
   const buttonLabel = childType === "objective" ? "Objective" : childType === "key-result" ? "Key Result" : "Project";
-  const button = empty.createEl("button", { text: `Create ${buttonLabel}`, cls: "mod-cta" });
+  const button = empty.createEl("button", { text: `New ${buttonLabel}`, cls: "mod-cta" });
   button.addEventListener("click", () => {
     if (childType === "objective") {
       createObjectiveCommand(plugin, hostFile);
@@ -4740,22 +4805,22 @@ function registerCreationCommands(plugin) {
   });
   plugin.addCommand({
     id: "create-area",
-    name: "Create Area",
+    name: "New Area",
     callback: () => createAreaCommand(plugin)
   });
   plugin.addCommand({
     id: "create-objective",
-    name: "Create Objective",
+    name: "New Objective",
     callback: () => createObjectiveCommand(plugin)
   });
   plugin.addCommand({
     id: "create-key-result",
-    name: "Create Key Result",
+    name: "New Key Result",
     callback: () => createKeyResultCommand(plugin)
   });
   plugin.addCommand({
     id: "create-project",
-    name: "Create Project",
+    name: "New Project",
     callback: () => createProjectCommand(plugin)
   });
 }

@@ -54,7 +54,7 @@ export function createAreaCommand(plugin: LifeUIPlugin): void {
 		},
 	];
 
-	new WizardModal(plugin.app, plugin, 'Create Area', steps, initialData, async (data) => {
+	new WizardModal(plugin.app, plugin, 'New Area', steps, initialData, async (data) => {
 		const name = data.name.trim();
 		const folderPath = normalizePath(plugin.settings.areasFolder);
 		const fileName = `${name}.md`;

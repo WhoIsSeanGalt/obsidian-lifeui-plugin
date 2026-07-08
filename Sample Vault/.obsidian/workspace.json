@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Pipelines/Goals/Projects/2026-07-05 Do calisthenics routine.md",
+                "file": "Pipelines/Goals/Key Results/2026-07-05 Do 100 pushus a day.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "2026-07-05 Do calisthenics routine"
+              "title": "2026-07-05 Do 100 pushus a day"
             }
           }
         ]
@@ -78,7 +78,8 @@
       }
     ],
     "direction": "horizontal",
-    "width": 313.5
+    "width": 313.5,
+    "collapsed": true
   },
   "right": {
     "id": "e9f8dd01b5599332",
@@ -185,25 +186,25 @@
   },
   "active": "571fb96d64f4ff10",
   "lastOpenFiles": [
+    "Pipelines/Goals/Projects/2026-07-05 Do calisthenics routine.md",
+    "Pipelines/Goals/Key Results/2026-07-05 Do 100 pushus a day.md",
+    "Pipelines/Goals/Projects/2026-07-05 Test.md",
+    "Areas/Focus/Test.md",
+    "Pipelines/Goals/Key Results/2026-07-05 Auto KR Test.md",
+    "Pipelines/Goals/Key Results/2026-07-05 Manual KR Up Test.md",
+    "Archives/Dashboards/Goals.md",
     "Pipelines/Goals/Key Results/2026-07-05 Test1.md",
     "Pipelines/Goals/Projects/2026-07-05 Test2.md",
     "Pipelines/Goals/Key Results/2026-07-05 Test.md",
-    "Pipelines/Goals/Projects/2026-07-05 Test.md",
-    "Pipelines/Goals/Key Results/2026-07-05 Auto KR Test.md",
-    "Pipelines/Goals/Key Results/2026-07-05 Manual KR Up Test.md",
     "Pipelines/Goals/Objectives/2026-07-05 Test.md",
     "Pipelines/Goals/Objectives/2026-07-05 Test1.md",
     "Pipelines/Goals/Projects/2026-07-05 Test1.md",
-    "Pipelines/Goals/Projects/2026-07-05 Do calisthenics routine.md",
     "Pipelines/Goals/Projects/2026-07-05 Project Progress Test.md",
     "Pipelines/Goals/Objectives/2026-07-05 Get bigger.md",
     "Pipelines/Goals/Objectives/2026-07-04 Objective Progress Test.md",
     "Pipelines/Goals/Key Results/2026-07-05 Manual KR Down Test.md",
-    "Pipelines/Goals/Key Results/2026-07-05 Do 100 pushus a day.md",
-    "Archives/Dashboards/Goals.md",
     "Areas/Focus/Strength.md",
     "Areas/Focus/Area Progress Test.md",
-    "Areas/Focus/Test.md",
     "Pipelines/Goals/Projects/2026-07-05 Test3.md",
     "Progress Test Index.md",
     "Drag Spike Test.md",

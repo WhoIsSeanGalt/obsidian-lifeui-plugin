@@ -10,7 +10,7 @@ LifeUI renders interactive UI components as native Obsidian codeblocks. Drop a c
 
 - **`lifeui-kanban`** — Interactive kanban board scoped to the host note's place in the OKR hierarchy. Drag cards to update their `status` or `parent` property live.
 - **`lifeui-progress`** — Live progress bar that reads the host note's properties and backlinked notes to compute completion. No Dataview required.
-- **Creation commands** — Command palette wizards (`LifeUI: Create area`, `LifeUI: Create objective`, etc.) generate properly structured notes with all required properties and codeblocks injected.
+- **Creation commands** — Command palette wizards (`LifeUI: New area`, `LifeUI: New objective`, etc.) generate properly structured notes with all required properties and codeblocks injected.
 
 ---
 
@@ -86,9 +86,9 @@ parent: "[[2026-07-03 Run 50km in July]]"
 ---
 ```
 
-When created by the **LifeUI: Create project** command, the note body is generated with the following headings and codeblocks:
+When created by the **LifeUI: New project** command, the note body is generated with the following headings and codeblocks:
 
-```markdown
+````markdown
 # Running Plan Q3 2026
 
 ```lifeui-progress
@@ -106,9 +106,9 @@ When created by the **LifeUI: Create project** command, the note body is generat
 ## Organizing
 
 ## Next Actions
-```
+````
 
-The `lifeui-kanban` codeblock under **Outcome Visioning** renders the parent breadcrumb navigation (Project → Key Result → Objective → Area). If the Project has no `parent` link, the breadcrumb shows an **Add Key Result parent** link that opens a searchable picker to connect the Project to a Key Result.
+The `lifeui-kanban` codeblock under **Outcome Visioning** renders the parent breadcrumb navigation (Project → Key Result → Objective → Area). If the Project has no `parent` link, the breadcrumb shows an **Add related Key Result** link that opens a searchable picker to connect the Project to a Key Result.
 
 ---
 
@@ -164,9 +164,9 @@ If a parent note exists outside its expected folder and a duplicate with the sam
 
 1. Run **LifeUI: Create or open goals** from the command palette to create or open your Goals dashboard note. If the file exists but is missing `object: goals`, `aliases`, or the `lifeui-kanban` codeblock, LifeUI offers a single repair action to add the missing elements.
 2. Open the Goals note — a kanban board renders automatically.
-3. Run **LifeUI: Create area** to add your first Area. It appears as a column on the Goals board.
-4. Run **LifeUI: Create objective**, fill in a name, and assign it to your Area. It appears as a card.
-5. Continue down the hierarchy with **Create key result** and **Create project**.
+3. Run **LifeUI: New area** to add your first Area. It appears as a column on the Goals board.
+4. Run **LifeUI: New objective**, fill in a name, and assign it to your Area. It appears as a card.
+5. Continue down the hierarchy with **New key result** and **New project**.
 6. Add `lifeui-progress` codeblocks to any Objective or Key Result note to track progress live.
 
 ---

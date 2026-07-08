@@ -10,7 +10,7 @@ start: 2026-07-05
 done: 2026-07-05
 cancelled: ""
 created: 2026-07-04
-parent: "[[Area Progress Test]]"
+parent: "[[Test]]"
 status: prepared
 ---
 # Objective Progress (KR Status Count)

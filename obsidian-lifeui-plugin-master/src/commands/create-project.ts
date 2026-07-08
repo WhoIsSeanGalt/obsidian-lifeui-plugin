@@ -100,7 +100,7 @@ export function createProjectCommand(plugin: LifeUIPlugin, initialKeyResult?: TF
 		},
 	];
 
-	new WizardModal(plugin.app, plugin, 'Create Project', steps, initialData, async (data) => {
+	new WizardModal(plugin.app, plugin, 'New Project', steps, initialData, async (data) => {
 		const plainName = data.name.trim();
 		const fileName = `${getDatePrefix()}${plainName}.md`;
 		const folderPath = normalizePath(plugin.settings.projectsFolder);

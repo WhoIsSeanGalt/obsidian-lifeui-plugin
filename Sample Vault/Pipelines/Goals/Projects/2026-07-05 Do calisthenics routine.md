@@ -8,7 +8,7 @@ due: ""
 scheduled: ""
 start: ""
 done: ""
-cancelled:
+cancelled: ""
 created: 2026-07-05
 parent: "[[2026-07-05 Do 100 pushus a day]]"
 status: blocked

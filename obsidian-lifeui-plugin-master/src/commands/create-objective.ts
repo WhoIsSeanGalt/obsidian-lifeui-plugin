@@ -120,7 +120,7 @@ export function createObjectiveCommand(plugin: LifeUIPlugin, initialArea?: TFile
 		},
 	];
 
-	new WizardModal(plugin.app, plugin, 'Create Objective', steps, initialData, async (data) => {
+	new WizardModal(plugin.app, plugin, 'New Objective', steps, initialData, async (data) => {
 		const plainName = data.name.trim();
 		const fileName = `${getDatePrefix()}${plainName}.md`;
 		const folderPath = normalizePath(plugin.settings.objectivesFolder);

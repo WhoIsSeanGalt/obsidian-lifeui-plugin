@@ -15,25 +15,25 @@ export function registerCreationCommands(plugin: LifeUIPlugin): void {
 
 	plugin.addCommand({
 		id: 'create-area',
-		name: 'Create Area',
+		name: 'New Area',
 		callback: () => createAreaCommand(plugin),
 	});
 
 	plugin.addCommand({
 		id: 'create-objective',
-		name: 'Create Objective',
+		name: 'New Objective',
 		callback: () => createObjectiveCommand(plugin),
 	});
 
 	plugin.addCommand({
 		id: 'create-key-result',
-		name: 'Create Key Result',
+		name: 'New Key Result',
 		callback: () => createKeyResultCommand(plugin),
 	});
 
 	plugin.addCommand({
 		id: 'create-project',
-		name: 'Create Project',
+		name: 'New Project',
 		callback: () => createProjectCommand(plugin),
 	});
 }

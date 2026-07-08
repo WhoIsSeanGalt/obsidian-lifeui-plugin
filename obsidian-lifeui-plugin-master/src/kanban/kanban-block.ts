@@ -68,7 +68,7 @@ function renderKanban(plugin: LifeUIPlugin, el: HTMLElement, filePath: string, r
 
 	switch (objectType) {
 		case 'goals':
-			depPaths = renderGoalsBoard(plugin, el, file, isEdit);
+			depPaths = renderGoalsBoard(plugin, el, file, isEdit, scrollToLane);
 			break;
 		case 'area':
 			depPaths = renderStatusBoard(plugin, el, file, 'objective', 'Objectives', scrollToLane, isEdit);
@@ -91,7 +91,7 @@ function renderKanban(plugin: LifeUIPlugin, el: HTMLElement, filePath: string, r
 
 // ─── Goals board ─────────────────────────────────────────────────────────────
 
-function renderGoalsBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile, isEditMode: boolean): string[] {
+function renderGoalsBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile, isEditMode: boolean, scrollToArea?: string): string[] {
 	const areaNotes = getAreaNotes(plugin);
 	const allObjectives = getObjectiveNotes(plugin);
 
@@ -183,7 +183,14 @@ function renderGoalsBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile
 	// If board has area columns but zero objectives total, show notice below
 	if (allObjectives.length === 0) {
 		const notice = el.createDiv({ cls: 'lifeui-kanban-empty-notice' });
-		notice.textContent = "No Objectives found. Use 'LifeUI: Create objective' to add one.";
+		notice.textContent = "No Objectives found. Use 'LifeUI: New objective' to add one.";
+	}
+
+	if (scrollToArea) {
+		requestAnimationFrame(() => {
+			const target = board.querySelector<HTMLElement>(`[data-area-path="${scrollToArea}"]`);
+			target?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+		});
 	}
 
 	return [
@@ -202,6 +209,7 @@ function createGoalsColumn(
 ): HTMLElement {
 	const col = board.createDiv({ cls: 'lifeui-kanban-column' });
 	col.setAttribute('role', 'list');
+	col.dataset['areaPath'] = areaFile?.path ?? '';
 
 	const header = col.createDiv({ cls: 'lifeui-kanban-lane-header' });
 	header.createSpan({ cls: 'lifeui-lane-label', text: label });
@@ -230,13 +238,53 @@ function setupGoalsDrop(plugin: Plugin, col: HTMLElement, _hostFile: TFile): voi
 	const cardList = col.querySelector('.lifeui-kanban-card-list') as HTMLElement;
 	if (!cardList) return;
 
+	const scrollContainer = col.closest<HTMLElement>('.lifeui-kanban-goals') ?? undefined;
+	const isMobile = document.body.classList.contains('is-mobile');
+
+	let edgeScrollRaf = 0;
+
+	function startEdgeScroll(clientX: number): void {
+		if (!scrollContainer) return;
+		const rect = scrollContainer.getBoundingClientRect();
+		const zone = 60;
+		const speed = 10;
+		let delta = 0;
+		if (clientX < rect.left + zone) {
+			delta = -speed * (1 - (clientX - rect.left) / zone);
+		} else if (clientX > rect.right - zone) {
+			delta = speed * (1 - (rect.right - clientX) / zone);
+		}
+		if (delta !== 0) scrollContainer.scrollLeft += delta;
+		edgeScrollRaf = requestAnimationFrame(() => startEdgeScroll(clientX));
+	}
+
+	function stopEdgeScroll(): void {
+		cancelAnimationFrame(edgeScrollRaf);
+		edgeScrollRaf = 0;
+	}
+
+	let lastClientX = 0;
+	const onPointerMove = (e: PointerEvent) => {
+		lastClientX = e.clientX;
+		stopEdgeScroll();
+		startEdgeScroll(lastClientX);
+	};
+
 	Sortable.create(cardList, {
 		group: 'goals-board',
 		animation: 200,
 		handle: '.lifeui-drag-handle',
 		ghostClass: 'lifeui-sortable-ghost',
 		dragClass: 'lifeui-sortable-drag',
+		forceFallback: isMobile,
+		onStart: () => {
+			if (scrollContainer) scrollContainer.setCssProps({ 'scroll-snap-type': 'none' });
+			document.addEventListener('pointermove', onPointerMove);
+		},
 		onEnd: async (evt) => {
+			stopEdgeScroll();
+			document.removeEventListener('pointermove', onPointerMove);
+			if (scrollContainer) scrollContainer.setCssProps({ 'scroll-snap-type': '' });
 			// onEnd fires on the SOURCE list — skip if dropped back in the same column
 			if (evt.from === evt.to) return;
 
@@ -246,6 +294,10 @@ function setupGoalsDrop(plugin: Plugin, col: HTMLElement, _hostFile: TFile): voi
 
 			// Read the destination area path from the target card-list's dataset
 			const destAreaPath = evt.to.dataset['areaPath'] ?? '';
+
+			// Store destination area so re-render can scroll it into view
+			let boardRoot = col.closest<HTMLElement>('.lifeui-kanban-goals');
+			if (boardRoot?.parentElement) boardRoot.parentElement.dataset['scrollToLane'] = destAreaPath;
 			let newParent = '';
 			if (destAreaPath) {
 				const destAreaFile = plugin.app.vault.getAbstractFileByPath(destAreaPath);
@@ -318,12 +370,24 @@ function renderParentBreadcrumb(plugin: LifeUIPlugin, el: HTMLElement, hostFile:
 	if (!expected) return;
 
 	const candidates = findParentCandidates(plugin, expected.type, expected.folder);
-	const prompt = bar.createSpan({ cls: 'lifeui-breadcrumb-link lifeui-breadcrumb-missing', text: `Add ${expected.label} parent` });
+	const prompt = bar.createSpan({ cls: 'lifeui-breadcrumb-link lifeui-breadcrumb-missing', text: `Add related ${expected.label}` });
 	prompt.addEventListener('click', () => {
 		new ParentSuggestModal(plugin.app, plugin, candidates, hostFile, expected.label, (selected) => {
 			void plugin.app.fileManager.processFrontMatter(hostFile, (fm: Record<string, unknown>) => {
 				fm['parent'] = buildParentWikilink(selected.basename);
 			});
+		}, () => {
+			switch (expected.type) {
+				case 'area':
+					createAreaCommand(plugin);
+					break;
+				case 'objective':
+					createObjectiveCommand(plugin);
+					break;
+				case 'key-result':
+					createKeyResultCommand(plugin);
+					break;
+			}
 		}).open();
 	});
 }
@@ -343,7 +407,10 @@ function getExpectedParentType(hostFile: TFile, plugin: LifeUIPlugin): { type: s
 	}
 }
 
-class ParentSuggestModal extends FuzzySuggestModal<TFile> {
+type NewCandidateItem = { kind: 'new'; label: string };
+type ParentCandidate = TFile | NewCandidateItem;
+
+class ParentSuggestModal extends FuzzySuggestModal<ParentCandidate> {
 	constructor(
 		app: App,
 		private readonly plugin: Plugin,
@@ -351,22 +418,30 @@ class ParentSuggestModal extends FuzzySuggestModal<TFile> {
 		private readonly hostFile: TFile,
 		private readonly label: string,
 		private readonly onSelect: (file: TFile) => void,
+		private readonly onCreateNew: () => void,
 	) {
 		super(app);
-		this.setTitle(`Select ${label} parent`);
+		this.setTitle(`Select related ${label}`);
 		this.setPlaceholder(`Type to filter ${label.toLowerCase()} notes...`);
 	}
 
-	getItems(): TFile[] {
-		return this.candidates;
+	getItems(): ParentCandidate[] {
+		return [{ kind: 'new', label: this.label }, ...this.candidates];
 	}
 
-	getItemText(file: TFile): string {
-		return getNoteDisplayName(this.plugin, file);
+	getItemText(item: ParentCandidate): string {
+		if (item instanceof TFile) {
+			return getNoteDisplayName(this.plugin, item);
+		}
+		return `New ${item.label}`;
 	}
 
-	onChooseItem(file: TFile): void {
-		this.onSelect(file);
+	onChooseItem(item: ParentCandidate): void {
+		if (item instanceof TFile) {
+			this.onSelect(item);
+			return;
+		}
+		this.onCreateNew();
 	}
 }
 
@@ -861,9 +936,9 @@ function setupCardClick(plugin: Plugin, card: HTMLElement, noteFile: TFile, _hos
 function renderGoalsEmptyBoard(plugin: LifeUIPlugin, el: HTMLElement): void {
 	const empty = el.createDiv({ cls: 'lifeui-kanban-empty-board' });
 	empty.createDiv({ cls: 'lifeui-empty-icon', text: '📋' });
-	empty.createDiv({ cls: 'lifeui-empty-label', text: "No Areas found. Use 'LifeUI: Create area' to add one." });
+	empty.createDiv({ cls: 'lifeui-empty-label', text: "No Areas found. Use 'LifeUI: New area' to add one." });
 	// eslint-disable-next-line obsidianmd/ui/sentence-case
-	const button = empty.createEl('button', { text: 'Create Area', cls: 'mod-cta' });
+	const button = empty.createEl('button', { text: 'New Area', cls: 'mod-cta' });
 	button.addEventListener('click', () => {
 		createAreaCommand(plugin);
 	});
@@ -878,10 +953,10 @@ function renderStatusEmptyBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile:
 		: childType === 'key-result' ? 'key result'
 		: 'project';
 	empty.createDiv({ cls: 'lifeui-empty-icon', text: '📋' });
-	empty.createDiv({ cls: 'lifeui-empty-label', text: `No ${childTypeLabel} found. Use 'LifeUI: Create ${commandLabel}' to add one.` });
+	empty.createDiv({ cls: 'lifeui-empty-label', text: `No ${childTypeLabel} found. Use 'LifeUI: New ${commandLabel}' to add one.` });
 
 	const buttonLabel = childType === 'objective' ? 'Objective' : childType === 'key-result' ? 'Key Result' : 'Project';
-	const button = empty.createEl('button', { text: `Create ${buttonLabel}`, cls: 'mod-cta' });
+	const button = empty.createEl('button', { text: `New ${buttonLabel}`, cls: 'mod-cta' });
 	button.addEventListener('click', () => {
 		if (childType === 'objective') {
 			createObjectiveCommand(plugin, hostFile);

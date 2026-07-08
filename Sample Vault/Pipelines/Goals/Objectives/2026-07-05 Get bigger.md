@@ -10,7 +10,7 @@ start: ""
 done: ""
 cancelled: ""
 created: 2026-07-05
-parent: "[[Strength]]"
+parent: "[[Test]]"
 status: unprocessed
 ---
 # Get bigger
