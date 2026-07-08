@@ -58,7 +58,7 @@ function renderBoard(plugin: LifeUIPlugin, el: HTMLElement, filePath: string, re
 
 	const cache = plugin.app.metadataCache.getFileCache(file);
 	if (!cache?.frontmatter) {
-		renderError(el, 'lifeui-board: set object to goals, area, objective, key-result, or project in this note\'s properties.');
+		renderError(el, 'lifeui-board: Add `object: goals|area|objective|key-result|project` to this note\'s properties to render a board.');
 		return;
 	}
 
@@ -83,7 +83,7 @@ function renderBoard(plugin: LifeUIPlugin, el: HTMLElement, filePath: string, re
 			renderProjectBreadcrumb(plugin, el, file);
 			break;
 		default:
-			renderError(el, 'lifeui-board: set object to goals, area, objective, key-result, or project in this note\'s properties.');
+			renderError(el, 'lifeui-board: Add `object: goals|area|objective|key-result|project` to this note\'s properties to render a board.');
 	}
 
 	registry.setDependencies(filePath, depPaths);
@@ -180,10 +180,18 @@ function renderGoalsBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile
 		if (!isEditMode) setupGoalsDrop(plugin, col, hostFile);
 	}
 
+	// Add New Area button to Goals board
+	const boardHeader = board.createDiv({ cls: 'lifeui-board-header' });
+	// eslint-disable-next-line obsidianmd/ui/sentence-case
+	const newAreaBtn = boardHeader.createEl('button', { text: 'New Area', cls: 'lifeui-board-new-btn' });
+	newAreaBtn.addEventListener('click', () => {
+		createAreaCommand(plugin);
+	});
+
 	// If board has area columns but zero objectives total, show notice below
 	if (allObjectives.length === 0) {
 		const notice = el.createDiv({ cls: 'lifeui-board-empty-notice' });
-		notice.textContent = "No Objectives found. Use 'LifeUI: New objective' to add one.";
+		notice.textContent = "No Objectives yet. Create your first objective to start building your OKR system.";
 	}
 
 	if (scrollToArea) {
@@ -546,7 +554,7 @@ function createStatusLane(
 
 	if (cards.length === 0) {
 		const placeholder = cardList.createDiv({ cls: 'lifeui-board-empty-lane' });
-		placeholder.textContent = 'No items';
+		placeholder.textContent = 'Drag cards here';
 	} else {
 		for (const card of cards) {
 			const cardEl = buildCard(plugin, card, childType, hostFile);
@@ -936,7 +944,7 @@ function setupCardClick(plugin: Plugin, card: HTMLElement, noteFile: TFile, _hos
 function renderGoalsEmptyBoard(plugin: LifeUIPlugin, el: HTMLElement): void {
 	const empty = el.createDiv({ cls: 'lifeui-board-empty-board' });
 	empty.createDiv({ cls: 'lifeui-empty-icon', text: '📋' });
-	empty.createDiv({ cls: 'lifeui-empty-label', text: "No Areas found. Use 'LifeUI: New area' to add one." });
+	empty.createDiv({ cls: 'lifeui-empty-label', text: "No Area notes found. Use the \"LifeUI: New Area\" command to create a new \"Area of Responsibility or Focus\" note." });
 	// eslint-disable-next-line obsidianmd/ui/sentence-case
 	const button = empty.createEl('button', { text: 'New Area', cls: 'mod-cta' });
 	button.addEventListener('click', () => {
@@ -949,11 +957,14 @@ function renderStatusEmptyBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile:
 	const childTypeLabel = childType === 'objective' ? 'Objectives'
 		: childType === 'key-result' ? 'Key Results'
 		: 'Projects';
-	const commandLabel = childType === 'objective' ? 'objective'
-		: childType === 'key-result' ? 'key result'
-		: 'project';
+	const commandLabel = childType === 'objective' ? 'Objective'
+		: childType === 'key-result' ? 'Key Result'
+		: 'Project';
+	const parentTypeLabel = childType === 'objective' ? 'Area'
+		: childType === 'key-result' ? 'Objective'
+		: 'Key Result';
 	empty.createDiv({ cls: 'lifeui-empty-icon', text: '📋' });
-	empty.createDiv({ cls: 'lifeui-empty-label', text: `No ${childTypeLabel} found. Use 'LifeUI: New ${commandLabel}' to add one.` });
+	empty.createDiv({ cls: 'lifeui-empty-label', text: `No ${childTypeLabel} notes related to this ${parentTypeLabel} found. Use the "LifeUI: New ${commandLabel}" command to create a new ${commandLabel} note and relate it to this ${parentTypeLabel}.` });
 
 	const buttonLabel = childType === 'objective' ? 'Objective' : childType === 'key-result' ? 'Key Result' : 'Project';
 	const button = empty.createEl('button', { text: `New ${buttonLabel}`, cls: 'mod-cta' });

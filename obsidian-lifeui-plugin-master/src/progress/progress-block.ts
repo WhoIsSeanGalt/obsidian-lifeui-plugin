@@ -28,7 +28,7 @@ export function createProgressProcessor(plugin: Plugin, registry: NoteListenerRe
 			}
 			const cache = plugin.app.metadataCache.getFileCache(file);
 			if (!cache?.frontmatter) {
-				renderError(el, 'No frontmatter found in this note');
+				renderError(el, 'Add YAML frontmatter (--- properties ---) to this note to use progress bars.');
 				return;
 			}
 			const { data, depPaths } = computeProgressData(plugin, cache.frontmatter, file);

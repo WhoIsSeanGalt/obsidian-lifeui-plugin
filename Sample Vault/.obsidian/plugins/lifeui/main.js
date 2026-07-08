@@ -186,7 +186,7 @@ function createProgressProcessor(plugin, registry) {
       }
       const cache = plugin.app.metadataCache.getFileCache(file);
       if (!(cache == null ? void 0 : cache.frontmatter)) {
-        renderError(el, "No frontmatter found in this note");
+        renderError(el, "Add YAML frontmatter (--- properties ---) to this note to use progress bars.");
         return;
       }
       const { data, depPaths } = computeProgressData(plugin, cache.frontmatter, file);
@@ -3813,7 +3813,7 @@ function renderBoard(plugin, el, filePath, registry) {
   }
   const cache = plugin.app.metadataCache.getFileCache(file);
   if (!(cache == null ? void 0 : cache.frontmatter)) {
-    renderError(el, "lifeui-board: set object to goals, area, objective, key-result, or project in this note's properties.");
+    renderError(el, "lifeui-board: Add `object: goals|area|objective|key-result|project` to this note's properties to render a board.");
     return;
   }
   const objectType = fmStr(cache.frontmatter["object"]).toLowerCase();
@@ -3836,7 +3836,7 @@ function renderBoard(plugin, el, filePath, registry) {
       renderProjectBreadcrumb(plugin, el, file);
       break;
     default:
-      renderError(el, "lifeui-board: set object to goals, area, objective, key-result, or project in this note's properties.");
+      renderError(el, "lifeui-board: Add `object: goals|area|objective|key-result|project` to this note's properties to render a board.");
   }
   registry.setDependencies(filePath, depPaths);
 }
@@ -3909,9 +3909,14 @@ function renderGoalsBoard(plugin, el, hostFile, isEditMode2, scrollToArea) {
     const col = createGoalsColumn(plugin, board, colLabel, objectives, hostFile, area.file);
     if (!isEditMode2) setupGoalsDrop(plugin, col, hostFile);
   }
+  const boardHeader = board.createDiv({ cls: "lifeui-board-header" });
+  const newAreaBtn = boardHeader.createEl("button", { text: "New Area", cls: "lifeui-board-new-btn" });
+  newAreaBtn.addEventListener("click", () => {
+    createAreaCommand(plugin);
+  });
   if (allObjectives.length === 0) {
     const notice = el.createDiv({ cls: "lifeui-board-empty-notice" });
-    notice.textContent = "No Objectives found. Use 'LifeUI: New objective' to add one.";
+    notice.textContent = "No Objectives yet. Create your first objective to start building your OKR system.";
   }
   if (scrollToArea) {
     requestAnimationFrame(() => {
@@ -4193,7 +4198,7 @@ function createStatusLane(plugin, board, lane, cards, childType, hostFile) {
   const cardList = laneEl.createDiv({ cls: "lifeui-board-card-list" });
   if (cards.length === 0) {
     const placeholder = cardList.createDiv({ cls: "lifeui-board-empty-lane" });
-    placeholder.textContent = "No items";
+    placeholder.textContent = "Drag cards here";
   } else {
     for (const card of cards) {
       const cardEl = buildCard(plugin, card, childType, hostFile);
@@ -4519,7 +4524,7 @@ function setupCardClick(plugin, card, noteFile, _hostFile) {
 function renderGoalsEmptyBoard(plugin, el) {
   const empty = el.createDiv({ cls: "lifeui-board-empty-board" });
   empty.createDiv({ cls: "lifeui-empty-icon", text: "\u{1F4CB}" });
-  empty.createDiv({ cls: "lifeui-empty-label", text: "No Areas found. Use 'LifeUI: New area' to add one." });
+  empty.createDiv({ cls: "lifeui-empty-label", text: 'No Area notes found. Use the "LifeUI: New Area" command to create a new "Area of Responsibility or Focus" note.' });
   const button = empty.createEl("button", { text: "New Area", cls: "mod-cta" });
   button.addEventListener("click", () => {
     createAreaCommand(plugin);
@@ -4528,9 +4533,10 @@ function renderGoalsEmptyBoard(plugin, el) {
 function renderStatusEmptyBoard(plugin, el, hostFile, childType) {
   const empty = el.createDiv({ cls: "lifeui-board-empty-board" });
   const childTypeLabel = childType === "objective" ? "Objectives" : childType === "key-result" ? "Key Results" : "Projects";
-  const commandLabel = childType === "objective" ? "objective" : childType === "key-result" ? "key result" : "project";
+  const commandLabel = childType === "objective" ? "Objective" : childType === "key-result" ? "Key Result" : "Project";
+  const parentTypeLabel = childType === "objective" ? "Area" : childType === "key-result" ? "Objective" : "Key Result";
   empty.createDiv({ cls: "lifeui-empty-icon", text: "\u{1F4CB}" });
-  empty.createDiv({ cls: "lifeui-empty-label", text: `No ${childTypeLabel} found. Use 'LifeUI: New ${commandLabel}' to add one.` });
+  empty.createDiv({ cls: "lifeui-empty-label", text: `No ${childTypeLabel} notes related to this ${parentTypeLabel} found. Use the "LifeUI: New ${commandLabel}" command to create a new ${commandLabel} note and relate it to this ${parentTypeLabel}.` });
   const buttonLabel = childType === "objective" ? "Objective" : childType === "key-result" ? "Key Result" : "Project";
   const button = empty.createEl("button", { text: `New ${buttonLabel}`, cls: "mod-cta" });
   button.addEventListener("click", () => {

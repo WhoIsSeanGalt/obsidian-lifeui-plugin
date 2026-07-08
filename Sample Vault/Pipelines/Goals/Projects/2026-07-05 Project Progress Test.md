@@ -11,7 +11,7 @@ done: ""
 cancelled: ""
 created: 2026-07-04
 parent: "[[2026-07-05 Auto KR Test]]"
-status: prepared
+status: blocked
 ---
 
 # Project Progress (Task Count)

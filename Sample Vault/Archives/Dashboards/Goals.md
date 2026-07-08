@@ -1,9 +1,9 @@
 ---
-object: goals
 aliases:
   - Goals
+object: goals
 ---
-```lifeui-progress
-```
+# Goals
+
 ```lifeui-board
 ```
