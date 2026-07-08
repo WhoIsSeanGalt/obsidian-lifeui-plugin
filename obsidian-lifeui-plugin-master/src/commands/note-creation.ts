@@ -27,24 +27,24 @@ export function buildBodyCodeblocks(type: 'goals' | 'area' | 'objective' | 'key-
 
 	switch (type) {
 		case 'goals':
-			parts.push('```lifeui-kanban\n```');
+			parts.push('```lifeui-board\n```');
 			break;
 		case 'area':
-			parts.push('```lifeui-kanban\n```');
+			parts.push('```lifeui-board\n```');
 			break;
 		case 'objective':
 			parts.push('```lifeui-progress\n```');
-			parts.push('```lifeui-kanban\n```');
+			parts.push('```lifeui-board\n```');
 			break;
 		case 'key-result':
 			parts.push('```lifeui-progress\n```');
-			parts.push('```lifeui-kanban\n```');
+			parts.push('```lifeui-board\n```');
 			break;
 		case 'project':
 			parts.push('```lifeui-progress\n```');
 			parts.push('## Purpose');
 			parts.push('## Outcome Visioning');
-			parts.push('```lifeui-kanban\n```');
+			parts.push('```lifeui-board\n```');
 			parts.push('## Brainstorming');
 			parts.push('## Organizing');
 			parts.push('## Next Actions');

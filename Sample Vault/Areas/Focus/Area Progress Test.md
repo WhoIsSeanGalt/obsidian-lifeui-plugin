@@ -10,7 +10,7 @@ This tests an area note, which should show an error since progress bars are not 
 
 ```lifeui-progress
 ```
-```lifeui-kanban
+```lifeui-board
 ```
 ## Expected Result
 - Error notice: "Progress bars are not supported for area notes"

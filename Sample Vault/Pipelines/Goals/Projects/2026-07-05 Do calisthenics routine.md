@@ -16,5 +16,5 @@ status: blocked
 # Do calisthenics routine
 ```lifeui-progress
 ```
-```lifeui-kanban
+```lifeui-board
 ```

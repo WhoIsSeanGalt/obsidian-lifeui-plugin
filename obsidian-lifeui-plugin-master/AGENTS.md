@@ -68,9 +68,9 @@ Usage notes:
 
 - **Type**: Obsidian Plugin (production)
 - **Purpose**: LifeUI — replaces Dataview, QuickAdd, Kanban, Templater, and MetaEdit with a single native Obsidian plugin providing interactive kanban boards, progress bars, and OKR note creation commands for a full Area → Objective → Key Result → Project workflow
-- **Status**: Active development — P0 codeblocks (`lifeui-kanban`, `lifeui-progress`) implemented; P1 creation commands and settings tab pending
+- **Status**: Active development — P0 codeblocks (`lifeui-board`, `lifeui-progress`) implemented; P1 creation commands and settings tab pending
 - **Key Features**:
-  - `lifeui-kanban` codeblock: Goals board (Area columns) + status-based boards (6 fixed lanes in 3 stacked groups) driven by host note's `object` property
+  - `lifeui-board` codeblock: Goals board (Area columns) + status-based boards (6 fixed lanes in 3 stacked groups) driven by host note's `object` property
   - `lifeui-progress` codeblock: manual KR (up/down), auto KR (task rollup), Objective (KR count), Project (task count)
   - Shared note-level debounced listener registry (`NoteListenerRegistry`) — one listener per host note, shared across all codeblocks in that note
   - SortableJS drag-and-drop with mobile `forceFallback` and edge-scroll support
@@ -81,7 +81,7 @@ Usage notes:
 ## Architecture
 
 - **Primary Stack**: TypeScript, esbuild, ESLint 9
-- **Key Directories**: `src/kanban/` (kanban codeblock), `src/progress/` (progress codeblock), `src/commands/` (creation commands — pending), `src/utils/` (shared utilities), `scripts/` (build/lint helpers), `.agent/skills/` (AI skills), `.ref/` (reference symlinks, gitignored)
+- **Key Directories**: `src/board/` (board codeblock), `src/progress/` (progress codeblock), `src/commands/` (creation commands — pending), `src/utils/` (shared utilities), `scripts/` (build/lint helpers), `.agent/skills/` (AI skills), `.ref/` (reference symlinks, gitignored)
 - **Entry Point**: `src/main.ts` → compiled to `main.js` in root
 - **Settings Pattern**: `src/settings.ts` contains both the `LifeUIPluginSettings` interface and `LifeUISettingTab` class; uses `createSettingsGroup()` from `src/utils/settings-compat.ts` for `SettingGroup` API 1.11.0+ support with fallback
 - **Shared Utils**: `src/utils/fm-str.ts` — canonical `fmStr()` helper (no local duplicates); `src/utils/parent-resolver.ts` — wikilink resolution + child note queries; `src/utils/note-listener.ts` — shared debounced listener registry; `src/utils/settings-compat.ts` — `SettingGroup` compat wrapper

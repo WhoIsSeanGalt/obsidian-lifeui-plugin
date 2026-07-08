@@ -20,7 +20,7 @@ This tests an auto key result that should calculate progress from tasks.
 
 ```lifeui-progress
 ```
-```lifeui-kanban
+```lifeui-board
 ```
 ## Expected Result
 - Green progress bar (auto tracking)

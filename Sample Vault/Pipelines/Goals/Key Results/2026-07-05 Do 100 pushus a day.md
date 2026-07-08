@@ -21,5 +21,5 @@ progress: 0
 ```
 ## Related Projects
 
-```lifeui-kanban
+```lifeui-board
 ```

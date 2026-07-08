@@ -20,7 +20,7 @@ This tests a project that should count task completion.
 
 ```lifeui-progress
 ```
-```lifeui-kanban
+```lifeui-board
 ```
 ## Expected Result
 - Orange progress bar (project type)

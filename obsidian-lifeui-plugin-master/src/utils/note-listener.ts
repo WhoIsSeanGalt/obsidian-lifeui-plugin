@@ -13,7 +13,7 @@ interface NoteListenerEntry {
 /**
  * Shared note-level debounced listener registry.
  *
- * PRD §4: When multiple lifeui-kanban or lifeui-progress codeblocks exist in the
+ * PRD §4: When multiple lifeui-board or lifeui-progress codeblocks exist in the
  * same note they share a single debounced listener keyed by the host note's file
  * path. On each debounced fire the listener iterates all registered renderer
  * callbacks and re-renders them together. Each renderer callback is unregistered

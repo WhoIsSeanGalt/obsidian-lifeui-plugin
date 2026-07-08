@@ -17,5 +17,5 @@ status: unprocessed
 ```lifeui-progress
 ```
 ## Related Key Results
-```lifeui-kanban
+```lifeui-board
 ```

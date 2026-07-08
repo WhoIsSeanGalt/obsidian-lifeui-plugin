@@ -16,7 +16,7 @@
 	flex-direction: column;
 }
 
-.lifeui-shelf > .lifeui-kanban-lane {
+.lifeui-shelf > .lifeui-board-lane {
 	flex: 1 1 auto;
 	max-width: 100%;
 	width: 100%;
@@ -25,14 +25,14 @@
 
 /* ── Pipeline board (3-col) ──────────────────────────────────────────────── */
 
-.lifeui-kanban-pipeline {
+.lifeui-board-pipeline {
 	align-items: stretch;
 	overflow-x: auto;
 	min-width: 0;
 	width: 100%;
 }
 
-.lifeui-kanban-pipeline > .lifeui-kanban-lane {
+.lifeui-board-pipeline > .lifeui-board-lane {
 	flex: 1 1 0;
 	min-width: 160px;
 	max-width: none;
@@ -41,22 +41,22 @@
 
 /* ── Outcomes board (2-col, always full-width) ────────────────────────────── */
 
-.lifeui-kanban-outcomes {
+.lifeui-board-outcomes {
 	align-items: stretch;
 	min-width: 0;
 	width: 100%;
 }
 
-.lifeui-kanban-outcomes > .lifeui-kanban-lane {
+.lifeui-board-outcomes > .lifeui-board-lane {
 	flex: 1 1 0;
 	min-width: 0;
 	max-width: none;
 	scroll-snap-align: none;
 }
 
-/* ── Kanban Board ─────────────────────────────────────────────────────────── */
+/* ── Board ───────────────────────────────────────────────────────────────── */
 
-.lifeui-kanban-board {
+.lifeui-board {
 	display: flex;
 	flex-direction: row;
 	gap: var(--size-2-4, 8px);
@@ -68,8 +68,8 @@
 
 /* ── Lane / Column ────────────────────────────────────────────────────────── */
 
-.lifeui-kanban-lane,
-.lifeui-kanban-column {
+.lifeui-board-lane,
+.lifeui-board-column {
 	flex: 0 0 280px;
 	min-width: 240px;
 	max-width: 320px;
@@ -84,7 +84,7 @@
 
 /* ── Lane header ──────────────────────────────────────────────────────────── */
 
-.lifeui-kanban-lane-header {
+.lifeui-board-lane-header {
 	display: flex;
 	align-items: center;
 	gap: var(--size-2-2, 4px);
@@ -113,7 +113,7 @@
 
 /* ── Card list ────────────────────────────────────────────────────────────── */
 
-.lifeui-kanban-card-list {
+.lifeui-board-card-list {
 	display: flex;
 	flex-direction: column;
 	gap: var(--size-2-2, 4px);
@@ -122,7 +122,7 @@
 
 /* ── Empty lane ──────────────────────────────────────────────────────────── */
 
-.lifeui-kanban-empty-lane {
+.lifeui-board-empty-lane {
 	border: 1px dashed var(--color-base-30, var(--background-modifier-border));
 	border-radius: var(--radius-s, 4px);
 	padding: var(--size-2-3, 6px) var(--size-2-4, 8px);
@@ -149,7 +149,7 @@
 
 /* ── Empty board ─────────────────────────────────────────────────────────── */
 
-.lifeui-kanban-empty-board {
+.lifeui-board-empty-board {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -169,7 +169,7 @@
 	text-align: center;
 }
 
-.lifeui-kanban-empty-notice {
+.lifeui-board-empty-notice {
 	color: var(--text-muted);
 	font-size: var(--font-ui-small, 12px);
 	padding: var(--size-2-2, 4px) var(--size-2-3, 6px);
@@ -210,7 +210,7 @@
 
 /* ── Warning notice ──────────────────────────────────────────────────────── */
 
-.lifeui-kanban-warning {
+.lifeui-board-warning {
 	display: flex;
 	align-items: center;
 	gap: var(--size-2-2, 4px);
@@ -230,7 +230,7 @@
 
 /* ── Card ─────────────────────────────────────────────────────────────────── */
 
-.lifeui-kanban-card {
+.lifeui-board-card {
 	background: var(--color-base-20, var(--background-primary));
 	border-radius: var(--radius-m, 6px);
 	padding: var(--size-2-3, 6px) var(--size-2-4, 8px);
@@ -244,7 +244,7 @@
 	position: relative;
 }
 
-.lifeui-kanban-card:hover {
+.lifeui-board-card:hover {
 	border-color: var(--interactive-accent);
 	box-shadow: var(--shadow-m, var(--shadow-s));
 }
@@ -274,7 +274,7 @@
 	min-height: 20px;
 }
 
-.lifeui-kanban-card:hover .lifeui-drag-handle {
+.lifeui-board-card:hover .lifeui-drag-handle {
 	opacity: 1;
 }
 
@@ -452,7 +452,7 @@ body.is-mobile .lifeui-drag-handle {
 
 /* ── Multi-column card grid (Unprocessed lane) ────────────────────────────── */
 
-.lifeui-lane-multi-col .lifeui-kanban-card-list {
+.lifeui-lane-multi-col .lifeui-board-card-list {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: var(--size-2-2, 4px);
@@ -461,24 +461,24 @@ body.is-mobile .lifeui-drag-handle {
 
 /* ── Mobile ──────────────────────────────────────────────────────────────── */
 
-body.is-mobile .lifeui-kanban-board {
+body.is-mobile .lifeui-board {
 	scroll-snap-type: x mandatory;
 	-webkit-overflow-scrolling: touch;
 }
 
-body.is-mobile .lifeui-kanban-lane,
-body.is-mobile .lifeui-kanban-column {
+body.is-mobile .lifeui-board-lane,
+body.is-mobile .lifeui-board-column {
 	flex: 0 0 90vw;
 	min-width: 280px;
 	max-width: 90vw;
 	scroll-snap-align: center;
 }
 
-body.is-mobile .block-language-lifeui-kanban {
+body.is-mobile .block-language-lifeui-board {
 	overflow-x: visible;
 }
 
-body.is-mobile .lifeui-kanban-goals {
+body.is-mobile .lifeui-board-goals {
 	flex-direction: row;
 	flex-wrap: nowrap;
 	overflow-x: auto;
@@ -488,51 +488,51 @@ body.is-mobile .lifeui-kanban-goals {
 	max-width: 100%;
 }
 
-body.is-mobile .lifeui-kanban-goals > .lifeui-kanban-column {
+body.is-mobile .lifeui-board-goals > .lifeui-board-column {
 	flex: 0 0 72vw;
 	min-width: 220px;
 	max-width: 72vw;
 	scroll-snap-align: start;
 }
 
-body.is-mobile .lifeui-shelf > .lifeui-kanban-lane {
+body.is-mobile .lifeui-shelf > .lifeui-board-lane {
 	flex: 1 1 auto;
 	max-width: 100%;
 	width: 100%;
 	scroll-snap-align: none;
 }
 
-body.is-mobile .lifeui-lane-multi-col .lifeui-kanban-card-list {
+body.is-mobile .lifeui-lane-multi-col .lifeui-board-card-list {
 	grid-template-columns: 1fr 1fr;
 }
 
-body.is-mobile .lifeui-kanban-pipeline {
+body.is-mobile .lifeui-board-pipeline {
 	flex-direction: row;
 	overflow-x: auto;
 	scroll-snap-type: x mandatory;
 	-webkit-overflow-scrolling: touch;
 }
 
-body.is-mobile .lifeui-kanban-pipeline > .lifeui-kanban-lane {
+body.is-mobile .lifeui-board-pipeline > .lifeui-board-lane {
 	flex: 0 0 52vw;
 	min-width: 140px;
 	max-width: 52vw;
 	scroll-snap-align: start;
 }
 
-body.is-mobile .lifeui-kanban-outcomes {
+body.is-mobile .lifeui-board-outcomes {
 	flex-direction: row;
 	overflow-x: visible;
 }
 
-body.is-mobile .lifeui-kanban-outcomes > .lifeui-kanban-lane {
+body.is-mobile .lifeui-board-outcomes > .lifeui-board-lane {
 	flex: 1 1 0;
 	min-width: 0;
 	max-width: none;
 	scroll-snap-align: none;
 }
 
-body.is-mobile .lifeui-kanban-card {
+body.is-mobile .lifeui-board-card {
 	padding: var(--size-2-4, 8px);
 }
 
@@ -625,7 +625,7 @@ body.is-mobile .lifeui-kanban-card {
 	accent-color: var(--interactive-accent);
 }
 
-/* ── Error notice (kanban + progress) ────────────────────────────────────── */
+/* ── Error notice (board + progress) ────────────────────────────────────── */
 
 .lifeui-error-notice {
 	display: flex;
@@ -652,7 +652,7 @@ body.is-mobile .lifeui-kanban-card {
 /* ── Reduced motion ──────────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
-	.lifeui-kanban-card,
+	.lifeui-board-card,
 	.lifeui-drag-handle {
 		transition: none;
 	}

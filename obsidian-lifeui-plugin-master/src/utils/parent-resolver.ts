@@ -12,7 +12,7 @@ export interface ChildNoteRef {
  * Resolution uses metadataCache.getFirstLinkpathDest() — Obsidian resolves the wikilink
  * regardless of folder, matching the PRD §2 parent-resolution rule.
  * Folder-aware disambiguation (PRD §2 ambiguous-link rule) is not applied here for simplicity;
- * the basic resolver is sufficient for progress-bar and kanban child queries.
+ * the basic resolver is sufficient for progress-bar and board child queries.
  */
 export function resolveChildNotes(plugin: Plugin, parentFile: TFile, childType: string): ChildNoteRef[] {
 	const results: ChildNoteRef[] = [];

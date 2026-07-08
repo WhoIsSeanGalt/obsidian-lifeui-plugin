@@ -47,7 +47,7 @@ async function handleExistingGoals(plugin: LifeUIPlugin, file: TFile): Promise<v
 	const rawAliases = cache?.frontmatter?.aliases as unknown;
 	const hasAliases = Array.isArray(rawAliases) && rawAliases.length > 0 && typeof rawAliases[0] === 'string' && rawAliases[0].trim() !== '';
 	const content = await plugin.app.vault.read(file);
-	const hasCodeblock = content.includes('```lifeui-kanban');
+	const hasCodeblock = content.includes('```lifeui-board');
 
 	if (objectType === 'goals' && hasAliases && hasCodeblock) {
 		openNote(plugin, file);
@@ -58,7 +58,7 @@ async function handleExistingGoals(plugin: LifeUIPlugin, file: TFile): Promise<v
 	const missing: string[] = [];
 	if (objectType !== 'goals') missing.push('object: goals');
 	if (!hasAliases) missing.push('aliases');
-	if (!hasCodeblock) missing.push('lifeui-kanban codeblock');
+	if (!hasCodeblock) missing.push('lifeui-board codeblock');
 
 	new GoalsRepairModal(plugin, missing, async (repair) => {
 		if (repair) {
@@ -67,7 +67,7 @@ async function handleExistingGoals(plugin: LifeUIPlugin, file: TFile): Promise<v
 				object: 'goals',
 			});
 			if (!hasCodeblock) {
-				const newContent = content.trim() + '\n\n```lifeui-kanban\n```\n';
+				const newContent = content.trim() + '\n\n```lifeui-board\n```\n';
 				await plugin.app.vault.modify(file, newContent);
 			}
 		}

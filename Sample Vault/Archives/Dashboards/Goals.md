@@ -5,5 +5,5 @@ aliases:
 ---
 ```lifeui-progress
 ```
-```lifeui-kanban
+```lifeui-board
 ```

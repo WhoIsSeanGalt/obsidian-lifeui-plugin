@@ -19,7 +19,7 @@ This tests an objective that should count completed key results.
 
 ```lifeui-progress
 ```
-```lifeui-kanban
+```lifeui-board
 ```
 ## Expected Result
 - Purple progress bar (objective type)
