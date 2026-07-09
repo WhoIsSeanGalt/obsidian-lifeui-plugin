@@ -137,5 +137,5 @@ LifeUI would not exist without the prior work of:
 
 ---
 
-**LifeUI v0.0.1** by Sean Galt  
+**LifeUI v1.0.0** by Sean Galt  
 [GitHub Repository](https://github.com/WhoIsSeanGalt/obsidian-lifeui-plugin)

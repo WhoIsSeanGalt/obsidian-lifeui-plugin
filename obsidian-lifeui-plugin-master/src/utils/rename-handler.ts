@@ -171,7 +171,6 @@ async function updateChildParentLinks(
 	if (ambiguous.length > 0) {
 		const msg = `LifeUI: could not automatically update parent links in: ${ambiguous.join(', ')} — duplicate basename '${oldBasename}' found. Please update parent properties manually.`;
 		new Notice(msg);
-		console.warn(msg);
 	}
 
 	// Rewrite parent wikilinks for confirmed children.
