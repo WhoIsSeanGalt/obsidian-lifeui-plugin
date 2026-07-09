@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-lifeui-plugin",
-	"version": "0.0.1",
+	"version": "1.0.0",
 	"description": "Interactive OKR workflow — kanban boards, progress bars, and note creation without external plugins.",
 	"main": "main.js",
 	"type": "module",

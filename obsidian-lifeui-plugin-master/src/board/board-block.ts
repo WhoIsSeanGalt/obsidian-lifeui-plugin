@@ -191,7 +191,7 @@ function renderGoalsBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile
 	// If board has area columns but zero objectives total, show notice below
 	if (allObjectives.length === 0) {
 		const notice = el.createDiv({ cls: 'lifeui-board-empty-notice' });
-		notice.textContent = "No Objectives yet. Create your first objective to start building your OKR system.";
+		notice.textContent = 'No Objectives found. Use LifeUI: New objective to add one.';
 	}
 
 	if (scrollToArea) {
