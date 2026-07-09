@@ -191,7 +191,8 @@ function renderGoalsBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile
 	// If board has area columns but zero objectives total, show notice below
 	if (allObjectives.length === 0) {
 		const notice = el.createDiv({ cls: 'lifeui-board-empty-notice' });
-		notice.textContent = 'No Objectives found. Use LifeUI: New objective to add one.';
+		// eslint-disable-next-line obsidianmd/ui/sentence-case -- "Objectives" and "New Objective" are proper UI labels matching command names
+		notice.textContent = 'No Objectives found. Use LifeUI: New Objective to add one.';
 	}
 
 	if (scrollToArea) {
