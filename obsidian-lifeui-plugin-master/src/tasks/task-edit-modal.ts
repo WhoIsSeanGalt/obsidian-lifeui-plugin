@@ -55,15 +55,24 @@ function renderNlpDateInput(
 	value: string,
 	forwardOnly: boolean,
 	onChange: (value: string) => void,
+	format?: TaskDateFormat,
 ): HTMLInputElement {
 	const wrapper = container.createDiv({ cls: 'lifeui-nlp-date-field' });
 	const row = wrapper.createDiv({ cls: 'lifeui-nlp-date-row' });
-	row.createSpan({ cls: 'lifeui-nlp-date-icon', text: icon });
+	
+	// Add label to the left for both formats
+	row.createEl('label', { cls: 'lifeui-nlp-date-label', text: label });
+	
 	const input = row.createEl('input');
 	input.type = 'text';
 	input.placeholder = label;
 	input.value = value;
 	input.className = 'lifeui-nlp-date-input';
+
+	// Add icon to the right for emoji format only
+	if (format !== 'dataview') {
+		row.createSpan({ cls: 'lifeui-nlp-date-icon', text: icon });
+	}
 
 	const calendar = row.createEl('input');
 	calendar.type = 'date';
@@ -127,15 +136,24 @@ function renderPriorityPicker(container: HTMLElement, value: TaskWizardData['pri
 	}
 }
 
-function renderStatusPicker(container: HTMLElement, value: LaneStatus, onChange: (value: LaneStatus) => void): void {
+function renderStatusPicker(container: HTMLElement, value: LaneStatus, onChange: (value: LaneStatus) => void, plugin: LifeUIPlugin, tasksData?: import('./task-utils').TasksPluginData | null): void {
+	// Create label instead of using setName
+	container.createEl('label', { cls: 'lifeui-form-label', text: 'Status' });
+	
 	new Setting(container)
 		.setClass('lifeui-status-picker')
-		.setName('Status')
 		.addDropdown((drop) => {
-			for (const lane of STATUS_LANES) drop.addOption(lane, lane);
+			for (const lane of STATUS_LANES) {
+				const symbol = laneToSymbol(lane, plugin, tasksData);
+				const label = `${lane.charAt(0).toUpperCase() + lane.slice(1)} [${symbol}]`;
+				drop.addOption(lane, label);
+			}
 			drop.setValue(value);
 			drop.onChange((v) => onChange(v as LaneStatus));
 		});
+	
+	// Add spacing after Status dropdown
+	container.createDiv({ cls: 'lifeui-status-spacing' });
 }
 
 interface DependencyPickerOptions {
@@ -173,6 +191,20 @@ function renderDependencyPicker(container: HTMLElement, label: string, options: 
 
 	const renderSelected = () => {
 		for (const existing of Array.from(wrapper.querySelectorAll('.lifeui-dependency-selected'))) existing.remove();
+		
+		// Update input field to show selected items
+		if (options.refs.length === 0) {
+			input.value = '';
+			input.placeholder = 'Filter tasks';
+		} else {
+			const summaries = options.refs.map(ref => {
+				const parsed = parseTaskLine(ref.currentLine, options.format);
+				return cleanTaskTitle(parsed.description || '') || '(empty)';
+			});
+			input.value = summaries.join(', ');
+			input.placeholder = `${options.refs.length} task${options.refs.length === 1 ? '' : 's'} selected`;
+		}
+		
 		if (options.refs.length === 0) return;
 		const selectedEl = wrapper.createDiv({ cls: 'lifeui-dependency-selected' });
 		for (const ref of options.refs) {
@@ -202,19 +234,19 @@ function renderDependencyPicker(container: HTMLElement, label: string, options: 
 			row.addEventListener('mousedown', (e) => {
 				e.preventDefault();
 			});
-			row.addEventListener('click', () => {
-				if (!options.refs.some((r) => r.file.path === ref.file.path && r.lineNumber === ref.lineNumber)) {
-					options.onChange([...options.refs, ref]);
-				}
-				input.value = '';
-				renderSelected();
-				renderResults(allRefs);
-				input.blur();
-			});
+		row.addEventListener('click', () => {
+			if (!options.refs.some((r) => r.file.path === ref.file.path && r.lineNumber === ref.lineNumber)) {
+				options.onChange([...options.refs, ref]);
+			}
+			renderSelected();
+			renderResults(allRefs);
+			input.blur();
+		});
 		}
 	};
 
 	input.addEventListener('focus', () => {
+		// Don't clear input when focusing - let the user see the selections
 		resultsEl.removeClass('is-hidden');
 		renderResults(filterRefs(input.value.trim().toLowerCase()));
 	});
@@ -225,6 +257,14 @@ function renderDependencyPicker(container: HTMLElement, label: string, options: 
 	input.addEventListener('blur', () => {
 		setTimeout(() => {
 			resultsEl.addClass('is-hidden');
+			// Ensure the input value reflects current selections
+			if (options.refs.length > 0) {
+				const summaries = options.refs.map(ref => {
+					const parsed = parseTaskLine(ref.currentLine, options.format);
+					return cleanTaskTitle(parsed.description || '') || '(empty)';
+				});
+				input.value = summaries.join(', ');
+			}
 		}, 150);
 	});
 
@@ -237,12 +277,23 @@ function renderDependencyPicker(container: HTMLElement, label: string, options: 
 				return aDesc.localeCompare(bDesc);
 			}),
 		);
+		
+		// Initialize display after data is loaded
+		if (options.refs.length > 0) {
+			const summaries = options.refs.map(ref => {
+				const parsed = parseTaskLine(ref.currentLine, options.format);
+				return cleanTaskTitle(parsed.description || '') || '(empty)';
+			});
+			input.value = summaries.join(', ');
+			input.placeholder = `${options.refs.length} task${options.refs.length === 1 ? '' : 's'} selected`;
+		}
+		
+		renderSelected();
+		
 		if (document.activeElement === input) {
 			renderResults(filterRefs(input.value.trim().toLowerCase()));
 		}
 	})();
-
-	renderSelected();
 }
 
 export async function openTaskEditModal(plugin: LifeUIPlugin, hostFile: TFile, lineNumber: number): Promise<void> {
@@ -316,7 +367,7 @@ class TaskEditModal extends Modal {
 		this.format = format;
 		this.tasksData = tasksData;
 		this.originalBlocking = originalBlocking;
-		this.titleEl.textContent = `Edit Task: ${data.description.slice(0, 30) || 'Untitled'}`;
+		this.titleEl.textContent = 'Edit task';
 	}
 
 	private async getLeafSuggestions(cat: string, sub: string): Promise<string[]> {
@@ -334,60 +385,101 @@ class TaskEditModal extends Modal {
 		return Array.from(leaves).sort();
 	}
 
-	override onOpen(): void {
+		override onOpen(): void {
 		this.modalEl.addClass('lifeui-task-edit-modal');
 		const { contentEl } = this;
 		contentEl.empty();
 		contentEl.addClass('lifeui-task-edit-modal');
 
-		new Setting(contentEl)
-			.setName('Description')
-			.addText((text) => {
-				text.setValue(this.data.description).onChange((value) => this.updateData({ description: value }));
-				text.inputEl.focus();
-			});
+		// Description section
+		const descContainer = contentEl.createDiv({ cls: 'lifeui-form-section' });
+		descContainer.createEl('label', { cls: 'lifeui-form-label', text: 'Description' });
+		const descTextarea = descContainer.createEl('textarea');
+		descTextarea.value = this.data.description;
+		descTextarea.rows = 3;
+		descTextarea.className = 'lifeui-description-textarea';
+		descTextarea.addEventListener('input', () => this.updateData({ description: descTextarea.value }));
+		descTextarea.focus();
 
-		contentEl.createEl('label', { cls: 'lifeui-wizard-step-label', text: 'When' });
-		renderEffortPicker(contentEl, this.data.effortTag, (value) => this.updateData({ effortTag: value }));
-		renderEstimatePicker(contentEl, this.data.estimateTag, (value) => this.updateData({ estimateTag: value }));
-
-		contentEl.createEl('label', { cls: 'lifeui-wizard-step-label', text: 'Context' });
-		const tagContainer = contentEl.createDiv();
+		// Criteria section
+		contentEl.createEl('label', { cls: 'lifeui-wizard-step-label', text: 'Criteria' });
+		const criteriaContainer = contentEl.createDiv({ cls: 'lifeui-criteria-section' });
+		
+		// Difficulty
+		const effortWrapper = criteriaContainer.createDiv({ cls: 'lifeui-criteria-field' });
+		effortWrapper.createEl('label', { cls: 'lifeui-criteria-label', text: 'Difficulty' });
+		renderEffortPicker(effortWrapper, this.data.effortTag, (value) => this.updateData({ effortTag: value }));
+		
+		// Estimated time
+		const estimateWrapper = criteriaContainer.createDiv({ cls: 'lifeui-criteria-field' });
+		estimateWrapper.createEl('label', { cls: 'lifeui-criteria-label', text: 'Estimated time' });
+		renderEstimatePicker(estimateWrapper, this.data.estimateTag, (value) => this.updateData({ estimateTag: value }));
+		
+		// Context (as label under estimated time)
+		criteriaContainer.createEl('label', { cls: 'lifeui-form-label', text: 'Context' });
+		const tagContainer = criteriaContainer.createDiv();
 		new TagChipInput(tagContainer, {
 			tags: this.data.contextTags,
 			onChange: (tags) => this.updateData({ contextTags: tags }),
 			getLeafSuggestions: (cat, sub) => this.getLeafSuggestions(cat, sub),
 		});
+		
+		// Add padding between Context and Priority
+		criteriaContainer.createDiv({ cls: 'lifeui-spacing-div' });
+		
+		// Priority (as label under criteria)
+		criteriaContainer.createEl('label', { cls: 'lifeui-form-label', text: 'Priority' });
+		renderPriorityPicker(criteriaContainer, this.data.priority, (value) => this.updateData({ priority: value }));
+		
+		// Divider after criteria
+		contentEl.createDiv({ cls: 'lifeui-form-divider' });
 
-		contentEl.createEl('label', { cls: 'lifeui-wizard-step-label', text: 'Priority' });
-		renderPriorityPicker(contentEl, this.data.priority, (value) => this.updateData({ priority: value }));
-
+		// Dates section
 		contentEl.createEl('label', { cls: 'lifeui-wizard-step-label', text: 'Dates' });
-		const forwardToggle = new Setting(contentEl)
-			.setName('Only future dates')
-			.addToggle((toggle) => toggle.setValue(this.data.forwardOnly).onChange((value) => this.updateData({ forwardOnly: value })));
-		void forwardToggle;
-		renderNlpDateInput(contentEl, 'Due date', '📅', this.data.dueDate, this.data.forwardOnly, (value) => this.updateData({ dueDate: value }));
-		renderNlpDateInput(contentEl, 'Scheduled', '⏳', this.data.scheduledDate, this.data.forwardOnly, (value) => this.updateData({ scheduledDate: value }));
-		renderNlpDateInput(contentEl, 'Start', '🛫', this.data.startDate, this.data.forwardOnly, (value) => this.updateData({ startDate: value }));
+		const datesContainer = contentEl.createDiv({ cls: 'lifeui-dates-section' });
+		renderNlpDateInput(datesContainer, 'Due date', '📅', this.data.dueDate, this.data.forwardOnly, (value) => this.updateData({ dueDate: value }), this.format);
+		renderNlpDateInput(datesContainer, 'Scheduled', '⏳', this.data.scheduledDate, this.data.forwardOnly, (value) => this.updateData({ scheduledDate: value }), this.format);
+		renderNlpDateInput(datesContainer, 'Start', '🛫', this.data.startDate, this.data.forwardOnly, (value) => this.updateData({ startDate: value }), this.format);
+		
+		// Only future dates as toggle
+		const forwardToggleContainer = datesContainer.createDiv({ cls: 'lifeui-toggle-field' });
+		forwardToggleContainer.createEl('label', { cls: 'lifeui-form-label', text: 'Only future dates' });
+		const forwardToggle = forwardToggleContainer.createEl('input');
+		forwardToggle.type = 'checkbox';
+		forwardToggle.checked = this.data.forwardOnly;
+		forwardToggle.addEventListener('change', () => this.updateData({ forwardOnly: forwardToggle.checked }));
+		
+		// Divider after dates
+		contentEl.createDiv({ cls: 'lifeui-form-divider' });
 
-		renderDependencyPicker(contentEl, 'Before this', {
+		// Dependencies section
+		contentEl.createEl('label', { cls: 'lifeui-wizard-step-label', text: 'Dependencies' });
+		const depsContainer = contentEl.createDiv({ cls: 'lifeui-deps-section' });
+		depsContainer.createEl('label', { cls: 'lifeui-form-label', text: 'Before this' });
+		renderDependencyPicker(depsContainer, '', {
 			refs: this.data.blockedBy,
 			onChange: (refs) => this.updateData({ blockedBy: refs }),
 			plugin: this.plugin,
 			format: this.format,
 		});
-		renderDependencyPicker(contentEl, 'After this', {
+		depsContainer.createEl('label', { cls: 'lifeui-form-label', text: 'After this' });
+		renderDependencyPicker(depsContainer, '', {
 			refs: this.data.blocking,
 			onChange: (refs) => this.updateData({ blocking: refs }),
 			plugin: this.plugin,
 			format: this.format,
 		});
+		
+		// Divider after dependencies
+		contentEl.createDiv({ cls: 'lifeui-form-divider' });
 
-		renderStatusPicker(contentEl, symbolToLane(this.data.laneSymbol, this.plugin, this.tasksData), (value) => this.updateData({ laneSymbol: laneToSymbol(value, this.plugin, this.tasksData) }));
-		renderNlpDateInput(contentEl, 'Created', '➕', this.data.createdDate, false, (value) => this.updateData({ createdDate: value }));
-		renderNlpDateInput(contentEl, 'Done', '✅', this.data.doneDate, false, (value) => this.updateData({ doneDate: value }));
-		renderNlpDateInput(contentEl, 'Cancelled', '❌', this.data.cancelledDate, false, (value) => this.updateData({ cancelledDate: value }));
+		// Completion section
+		contentEl.createEl('label', { cls: 'lifeui-wizard-step-label', text: 'Completion' });
+		const completionContainer = contentEl.createDiv({ cls: 'lifeui-completion-section' });
+		renderStatusPicker(completionContainer, symbolToLane(this.data.laneSymbol, this.plugin, this.tasksData), (value) => this.updateData({ laneSymbol: laneToSymbol(value, this.plugin, this.tasksData) }), this.plugin, this.tasksData);
+		renderNlpDateInput(completionContainer, 'Created', '➕', this.data.createdDate, false, (value) => this.updateData({ createdDate: value }), this.format);
+		renderNlpDateInput(completionContainer, 'Done', '✅', this.data.doneDate, false, (value) => this.updateData({ doneDate: value }), this.format);
+		renderNlpDateInput(completionContainer, 'Cancelled', '❌', this.data.cancelledDate, false, (value) => this.updateData({ cancelledDate: value }), this.format);
 
 		const footer = contentEl.createDiv({ cls: 'lifeui-task-edit-footer' });
 		const saveBtn = footer.createEl('button', { text: 'Save', cls: 'mod-cta' });

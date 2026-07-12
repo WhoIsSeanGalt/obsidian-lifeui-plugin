@@ -416,7 +416,7 @@ export function renderEstimatePicker(container: HTMLElement, value: string, onCh
 	new Setting(container)
 		.setClass('lifeui-estimate-picker')
 		.addDropdown((drop) => {
-			drop.addOption('', 'Select estimate');
+			drop.addOption('', 'Select');
 			for (const opt of ESTIMATE_OPTIONS) {
 				drop.addOption(opt.value, opt.label);
 			}
