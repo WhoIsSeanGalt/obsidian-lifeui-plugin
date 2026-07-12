@@ -32,7 +32,7 @@ export function getNativeSymbols(plugin: LifeUIPlugin): Record<LaneStatus, strin
 	return {
 		unprocessed: plugin.settings.taskSymbolUnprocessed || '_',
 		prepared: plugin.settings.taskSymbolPrepared || ' ',
-		blocked: plugin.settings.taskSymbolBlocked || '8',
+		blocked: plugin.settings.taskSymbolBlocked || '\\',
 		activated: plugin.settings.taskSymbolActivated || '/',
 		completed: plugin.settings.taskSymbolCompleted || 'x',
 		discarded: plugin.settings.taskSymbolDiscarded || '-',
@@ -112,7 +112,7 @@ export async function readTasksPluginData(plugin: LifeUIPlugin): Promise<TasksPl
 			activated: plugin.settings.taskActivatedTasksSymbol || inProgress?.symbol || '/',
 			completed: plugin.settings.taskCompletedTasksSymbol || done?.symbol || 'x',
 			discarded: plugin.settings.taskDiscardedTasksSymbol || cancelled?.symbol || '-',
-			blocked: blockedStatus?.symbol || firstOnHold?.symbol || '8',
+			blocked: blockedStatus?.symbol || firstOnHold?.symbol || '\\',
 			unprocessed: unprocessedStatus?.symbol || secondOnHold?.symbol || firstOnHold?.symbol || '_',
 		};
 
@@ -553,7 +553,7 @@ export function serializeTaskLine(data: Partial<TaskWizardData>, format: TaskDat
 	const pushDate = (field: 'due' | 'scheduled' | 'start' | 'created' | 'done' | 'cancelled', value?: string) => {
 		if (value) parts.push(formatDateToken(field, value, format));
 	};
-	pushDate('due', data.dueDate);
+	pushDate('created', data.createdDate);
 	pushDate('scheduled', data.scheduledDate);
 	pushDate('start', data.startDate);
 
@@ -569,7 +569,7 @@ export function serializeTaskLine(data: Partial<TaskWizardData>, format: TaskDat
 		parts.push(formatRefToken('id', data.id, format));
 	}
 
-	pushDate('created', data.createdDate);
+	pushDate('due', data.dueDate);
 	pushDate('done', data.doneDate);
 	pushDate('cancelled', data.cancelledDate);
 

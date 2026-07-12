@@ -50,7 +50,7 @@ export const DEFAULT_SETTINGS: LifeUIPluginSettings = {
 	inboxFile: "",
 	taskSymbolUnprocessed: "_",
 	taskSymbolPrepared: " ",
-	taskSymbolBlocked: "8",
+	taskSymbolBlocked: "\\",
 	taskSymbolActivated: "/",
 	taskSymbolCompleted: "x",
 	taskSymbolDiscarded: "-",
@@ -450,7 +450,7 @@ export class LifeUISettingTab extends PluginSettingTab {
 		} else {
 			const laneFields: Array<{ name: string; desc: string; defaultVal: string; key: keyof LifeUIPluginSettings }> = [
 				{ name: 'Unprocessed', desc: 'Checkbox character for the unprocessed lane.', defaultVal: '_', key: 'taskSymbolUnprocessed' },
-				{ name: 'Blocked',     desc: 'Checkbox character for the blocked lane.',     defaultVal: '8', key: 'taskSymbolBlocked' },
+				{ name: 'Blocked',     desc: 'Checkbox character for the blocked lane.',     defaultVal: '\\', key: 'taskSymbolBlocked' },
 				{ name: 'Prepared',    desc: 'Checkbox character for the prepared lane.',    defaultVal: ' ', key: 'taskSymbolPrepared' },
 				{ name: 'Activated',   desc: 'Checkbox character for the activated lane.',   defaultVal: '/', key: 'taskSymbolActivated' },
 				{ name: 'Completed',   desc: 'Checkbox character for the completed lane.',   defaultVal: 'x', key: 'taskSymbolCompleted' },

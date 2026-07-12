@@ -2,69 +2,6 @@ import { ViewPlugin, EditorView } from '@codemirror/view';
 import type LifeUIPlugin from '../main';
 import type { LaneStatus } from './task-utils';
 
-const STYLE_ID = 'lifeui-lp-checkbox-styles';
-
-/**
- * Inject a <style> tag for live-preview checkbox overrides.
- * Appended after app.css so it wins every !important battle.
- * Returns the element so the caller can remove it on unload.
- */
-export function injectLivePreviewStyles(): HTMLStyleElement {
-	const existing = document.getElementById(STYLE_ID);
-	if (existing) existing.remove();
-
-	const masks = [
-		['unprocessed', 'var(--lifeui-task-mask-unprocessed)'],
-		['prepared',    'var(--lifeui-task-mask-prepared)'],
-		['blocked',     'var(--lifeui-task-mask-blocked)'],
-		['activated',   'var(--lifeui-task-mask-activated)'],
-		['completed',   'var(--lifeui-task-mask-completed)'],
-		['discarded',   'var(--lifeui-task-mask-discarded)'],
-	] as const;
-
-	const baseSelectors = masks
-		.flatMap(([lane]) => [
-			`input.task-list-item-checkbox.lifeui-lp-${lane}`,
-			`input.task-list-item-checkbox.lifeui-lp-${lane}:checked`,
-		])
-		.join(',\n');
-
-	const maskRules = masks
-		.map(([lane, mask]) =>
-			`input.task-list-item-checkbox.lifeui-lp-${lane},` +
-			`input.task-list-item-checkbox.lifeui-lp-${lane}:checked` +
-			`{ -webkit-mask-image:${mask}!important; mask-image:${mask}!important; }`
-		)
-		.join('\n');
-
-	const afterSelectors = masks
-		.flatMap(([lane]) => [
-			`input.task-list-item-checkbox.lifeui-lp-${lane}::after`,
-			`input.task-list-item-checkbox.lifeui-lp-${lane}:checked::after`,
-		])
-		.join(',\n');
-
-	const css = `${baseSelectors} {
-  appearance:none!important; -webkit-appearance:none!important;
-  border:none!important; border-radius:0!important;
-  box-shadow:none!important; outline:none!important;
-  width:1em!important; height:1em!important; cursor:pointer!important;
-  background-image:none!important;
-  background-color:var(--text-normal)!important;
-  -webkit-mask-size:contain!important; mask-size:contain!important;
-  -webkit-mask-repeat:no-repeat!important; mask-repeat:no-repeat!important;
-  -webkit-mask-position:center!important; mask-position:center!important;
-}
-${afterSelectors} { display:none!important; }
-${maskRules}`;
-
-	const style = document.createElement('style');
-	style.id = STYLE_ID;
-	style.textContent = css;
-	document.head.appendChild(style);
-	return style;
-}
-
 const LANE_CLASSES = [
 	'lifeui-lp-unprocessed',
 	'lifeui-lp-prepared',
@@ -155,7 +92,7 @@ export function createTaskCheckboxExtension(plugin: LifeUIPlugin) {
 				return {
 					unprocessed: s.taskSymbolUnprocessed || '_',
 					prepared:    s.taskSymbolPrepared    || ' ',
-					blocked:     s.taskSymbolBlocked     || '8',
+					blocked:     s.taskSymbolBlocked     || '\\',
 					activated:   s.taskSymbolActivated   || '/',
 					completed:   s.taskSymbolCompleted   || 'x',
 					discarded:   s.taskSymbolDiscarded   || '-',

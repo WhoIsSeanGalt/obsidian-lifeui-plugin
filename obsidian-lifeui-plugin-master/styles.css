@@ -850,7 +850,7 @@ body.is-mobile .lifeui-task-card-edit {
 :root {
 	--lifeui-task-mask-unprocessed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='currentColor' stroke-width='2.5'%3E%3Ccircle cx='10' cy='10' r='6.5'/%3E%3C/svg%3E");
 	--lifeui-task-mask-prepared: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='currentColor' stroke-width='2.5'%3E%3Crect x='3' y='3' width='14' height='14' rx='2'/%3E%3C/svg%3E");
-	--lifeui-task-mask-blocked: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='currentColor' stroke-width='2'%3E%3Cpath d='M7 2h6l5 5v6l-5 5H7l-5-5V7l5-5z'/%3E%3C/svg%3E");
+	--lifeui-task-mask-blocked: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='currentColor' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cline x1='4' y1='4' x2='16' y2='16'/%3E%3C/svg%3E");
 	--lifeui-task-mask-activated: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='currentColor'%3E%3Crect x='2' y='2' width='16' height='16' rx='2' fill='none' stroke='currentColor' stroke-width='2'/%3E%3Crect x='3' y='3' width='7' height='14' rx='1.5'/%3E%3C/svg%3E");
 	--lifeui-task-mask-completed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='14' height='14' rx='2'/%3E%3Cpath d='M6 10l3 3 5-6'/%3E%3C/svg%3E");
 	--lifeui-task-mask-discarded: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'%3E%3Crect x='3' y='3' width='14' height='14' rx='2'/%3E%3Cpath d='M6 10h8'/%3E%3C/svg%3E");
@@ -900,8 +900,8 @@ body.is-mobile .lifeui-task-card-edit {
 }
 
 .lifeui-task-symbol-blocked,
-.task-list-item[data-task="8"] .task-list-item-checkbox,
-.task-list-item[data-task="8"] input.task-list-item-checkbox {
+.task-list-item[data-task="\\"] .task-list-item-checkbox,
+.task-list-item[data-task="\\"] input.task-list-item-checkbox {
 	--lifeui-task-mask: var(--lifeui-task-mask-blocked);
 }
 
@@ -925,14 +925,11 @@ body.is-mobile .lifeui-task-card-edit {
 	--lifeui-task-mask: var(--lifeui-task-mask-discarded);
 }
 
-/* Live preview checkbox icon rules are injected at runtime by injectLivePreviewStyles()
-   in task-checkbox-extension.ts so they always load after app.css. */
-
 .task-list-item[data-task="_"] input.task-list-item-checkbox,
 .task-list-item[data-task=" "] input.task-list-item-checkbox,
 .task-list-item[data-task=""] input.task-list-item-checkbox,
 .task-list-item:not([data-task]) input.task-list-item-checkbox,
-.task-list-item[data-task="8"] input.task-list-item-checkbox,
+.task-list-item[data-task="\\"] input.task-list-item-checkbox,
 .task-list-item[data-task="/"] input.task-list-item-checkbox,
 .task-list-item[data-task="x"] input.task-list-item-checkbox,
 .task-list-item[data-task="X"] input.task-list-item-checkbox,
@@ -955,7 +952,7 @@ body.is-mobile .lifeui-task-card-edit {
 .task-list-item[data-task=" "] input.task-list-item-checkbox::after,
 .task-list-item[data-task=""] input.task-list-item-checkbox::after,
 .task-list-item:not([data-task]) input.task-list-item-checkbox::after,
-.task-list-item[data-task="8"] input.task-list-item-checkbox::after,
+.task-list-item[data-task="\\"] input.task-list-item-checkbox::after,
 .task-list-item[data-task="/"] input.task-list-item-checkbox::after,
 .task-list-item[data-task="x"] input.task-list-item-checkbox::after,
 .task-list-item[data-task="X"] input.task-list-item-checkbox::after,
@@ -965,7 +962,7 @@ body.is-mobile .lifeui-task-card-edit {
 .task-list-item[data-task=" "] span.task-list-item-checkbox::before,
 .task-list-item[data-task=""] span.task-list-item-checkbox::before,
 .task-list-item:not([data-task]) span.task-list-item-checkbox::before,
-.task-list-item[data-task="8"] span.task-list-item-checkbox::before,
+.task-list-item[data-task="\\"] span.task-list-item-checkbox::before,
 .task-list-item[data-task="/"] span.task-list-item-checkbox::before,
 .task-list-item[data-task="x"] span.task-list-item-checkbox::before,
 .task-list-item[data-task="X"] span.task-list-item-checkbox::before,
@@ -984,6 +981,82 @@ body.is-mobile .lifeui-task-card-edit {
 	-webkit-mask-position: center;
 	mask-position: center;
 	pointer-events: none;
+}
+
+/* Live preview lane-class checkbox overrides (replaces runtime <style> injection) */
+.task-list-item input.task-list-item-checkbox.lifeui-lp-unprocessed,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-prepared,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-blocked,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-activated,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-completed,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-discarded,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-unprocessed:checked,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-prepared:checked,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-blocked:checked,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-activated:checked,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-completed:checked,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-discarded:checked {
+	background-color: var(--text-normal) !important;
+	-webkit-mask-image: var(--lifeui-task-mask) !important;
+	mask-image: var(--lifeui-task-mask) !important;
+}
+
+.task-list-item input.task-list-item-checkbox.lifeui-lp-unprocessed { --lifeui-task-mask: var(--lifeui-task-mask-unprocessed); }
+.task-list-item input.task-list-item-checkbox.lifeui-lp-prepared { --lifeui-task-mask: var(--lifeui-task-mask-prepared); }
+.task-list-item input.task-list-item-checkbox.lifeui-lp-blocked { --lifeui-task-mask: var(--lifeui-task-mask-blocked); }
+.task-list-item input.task-list-item-checkbox.lifeui-lp-activated { --lifeui-task-mask: var(--lifeui-task-mask-activated); }
+.task-list-item input.task-list-item-checkbox.lifeui-lp-completed { --lifeui-task-mask: var(--lifeui-task-mask-completed); }
+.task-list-item input.task-list-item-checkbox.lifeui-lp-discarded { --lifeui-task-mask: var(--lifeui-task-mask-discarded); }
+
+.task-list-item input.task-list-item-checkbox.lifeui-lp-prepared,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-prepared:checked {
+	transform: scale(1.05) !important;
+}
+
+.task-list-item input.task-list-item-checkbox.lifeui-lp-activated,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-activated:checked {
+	transform: scale(0.85) !important;
+}
+
+.task-list-item input.task-list-item-checkbox.lifeui-lp-unprocessed::after,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-prepared::after,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-blocked::after,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-activated::after,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-completed::after,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-discarded::after,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-unprocessed:checked::after,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-prepared:checked::after,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-blocked:checked::after,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-activated:checked::after,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-completed:checked::after,
+.task-list-item input.task-list-item-checkbox.lifeui-lp-discarded:checked::after {
+	display: none !important;
+}
+
+/* Prepared/empty checkbox is slightly larger in the note body */
+.markdown-rendered .task-list-item[data-task=" "] input.task-list-item-checkbox::after,
+.markdown-rendered .task-list-item[data-task=""] input.task-list-item-checkbox::after,
+.markdown-rendered .task-list-item:not([data-task]) input.task-list-item-checkbox::after {
+	transform: scale(1.1) !important;
+}
+
+/* Activated/in-progress checkbox is slightly smaller in the note body and cards */
+.markdown-rendered .task-list-item[data-task="/"] input.task-list-item-checkbox::after,
+.lifeui-task-symbol-activated.lifeui-task-checkbox::before {
+	transform: scale(0.8) !important;
+}
+
+/* Only discarded/cancelled tasks are struck through in the note body */
+.markdown-rendered .task-list-item.is-checked[data-task="x"],
+.markdown-rendered .task-list-item.is-checked[data-task="X"],
+.markdown-source-view.mod-cm6 .HyperMD-task-line[data-task="x"],
+.markdown-source-view.mod-cm6 .HyperMD-task-line[data-task="X"] {
+	text-decoration: none !important;
+}
+
+.markdown-rendered .task-list-item[data-task="-"],
+.markdown-source-view.mod-cm6 .HyperMD-task-line[data-task="-"] {
+	text-decoration: line-through !important;
 }
 
 /* ── Expanded task card metadata ────────────────────────────────────────── */
