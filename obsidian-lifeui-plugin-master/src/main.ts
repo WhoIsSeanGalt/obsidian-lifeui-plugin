@@ -5,6 +5,7 @@ import { createBoardProcessor } from "./board/board-block";
 import { NoteListenerRegistry } from "./utils/note-listener";
 import { registerCreationCommands } from "./commands";
 import { makeGetExpectedFolder, registerRenameHandler } from "./utils/rename-handler";
+import { createTaskCheckboxExtension, injectLivePreviewStyles } from "./tasks/task-checkbox-extension";
 
 export default class LifeUIPlugin extends Plugin {
 	settings: LifeUIPluginSettings;
@@ -23,6 +24,14 @@ export default class LifeUIPlugin extends Plugin {
 
 		// Register note creation commands
 		registerCreationCommands(this);
+
+		// Inject live-preview checkbox styles last in <head> so they win over app.css
+		// and the plugin's own styles.css (which Obsidian appends after onload).
+		this.register(() => { document.getElementById('lifeui-lp-checkbox-styles')?.remove(); });
+		setTimeout(() => injectLivePreviewStyles(), 0);
+
+		// Register CM6 editor extension for task checkbox icons in live preview
+		this.registerEditorExtension(createTaskCheckboxExtension(this));
 
 		// Register rename handler to keep parent wikilinks in sync
 		registerRenameHandler(this, makeGetExpectedFolder(this.settings));

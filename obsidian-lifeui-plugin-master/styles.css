@@ -891,7 +891,11 @@ body.is-mobile .lifeui-task-card-edit {
 
 .lifeui-task-symbol-prepared,
 .task-list-item[data-task=" "] .task-list-item-checkbox,
-.task-list-item[data-task=" "] input.task-list-item-checkbox {
+.task-list-item[data-task=" "] input.task-list-item-checkbox,
+.task-list-item[data-task=""] .task-list-item-checkbox,
+.task-list-item[data-task=""] input.task-list-item-checkbox,
+.task-list-item:not([data-task]) .task-list-item-checkbox,
+.task-list-item:not([data-task]) input.task-list-item-checkbox {
 	--lifeui-task-mask: var(--lifeui-task-mask-prepared);
 }
 
@@ -921,8 +925,13 @@ body.is-mobile .lifeui-task-card-edit {
 	--lifeui-task-mask: var(--lifeui-task-mask-discarded);
 }
 
+/* Live preview checkbox icon rules are injected at runtime by injectLivePreviewStyles()
+   in task-checkbox-extension.ts so they always load after app.css. */
+
 .task-list-item[data-task="_"] input.task-list-item-checkbox,
 .task-list-item[data-task=" "] input.task-list-item-checkbox,
+.task-list-item[data-task=""] input.task-list-item-checkbox,
+.task-list-item:not([data-task]) input.task-list-item-checkbox,
 .task-list-item[data-task="8"] input.task-list-item-checkbox,
 .task-list-item[data-task="/"] input.task-list-item-checkbox,
 .task-list-item[data-task="x"] input.task-list-item-checkbox,
@@ -936,20 +945,31 @@ body.is-mobile .lifeui-task-card-edit {
 	border-radius: 0 !important;
 	box-shadow: none !important;
 	outline: none !important;
-	width: 1em;
-	height: 1em;
-	cursor: pointer;
-	position: relative;
+	width: 1em !important;
+	height: 1em !important;
+	cursor: pointer !important;
+	position: relative !important;
 }
 
 .task-list-item[data-task="_"] input.task-list-item-checkbox::after,
 .task-list-item[data-task=" "] input.task-list-item-checkbox::after,
+.task-list-item[data-task=""] input.task-list-item-checkbox::after,
+.task-list-item:not([data-task]) input.task-list-item-checkbox::after,
 .task-list-item[data-task="8"] input.task-list-item-checkbox::after,
 .task-list-item[data-task="/"] input.task-list-item-checkbox::after,
 .task-list-item[data-task="x"] input.task-list-item-checkbox::after,
 .task-list-item[data-task="X"] input.task-list-item-checkbox::after,
 .task-list-item[data-task="-"] input.task-list-item-checkbox::after,
-.task-list-item input.task-list-item-checkbox:not(:checked)::after {
+.task-list-item input.task-list-item-checkbox:not(:checked)::after,
+.task-list-item[data-task="_"] span.task-list-item-checkbox::before,
+.task-list-item[data-task=" "] span.task-list-item-checkbox::before,
+.task-list-item[data-task=""] span.task-list-item-checkbox::before,
+.task-list-item:not([data-task]) span.task-list-item-checkbox::before,
+.task-list-item[data-task="8"] span.task-list-item-checkbox::before,
+.task-list-item[data-task="/"] span.task-list-item-checkbox::before,
+.task-list-item[data-task="x"] span.task-list-item-checkbox::before,
+.task-list-item[data-task="X"] span.task-list-item-checkbox::before,
+.task-list-item[data-task="-"] span.task-list-item-checkbox::before {
 	content: '' !important;
 	display: block;
 	position: absolute;

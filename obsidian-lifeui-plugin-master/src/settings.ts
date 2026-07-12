@@ -229,10 +229,14 @@ export class LifeUISettingTab extends PluginSettingTab {
 							this.plugin.settings.taskDateFormat = value as 'emoji' | 'dataview';
 							await this.plugin.saveSettings();
 							fmtExampleEl.textContent = value === 'dataview' ? '[due:: 2026-07-11]' : '📅 2026-07-11';
+							reloadNoteEl.setCssProps({ 'display': 'block' });
 						}));
 				const fmtExampleEl = setting.descEl.createEl('span');
 				fmtExampleEl.setCssProps({ 'display': 'block', 'margin-top': '4px', 'font-family': 'var(--font-monospace)', 'font-size': 'var(--font-ui-small)' });
 				fmtExampleEl.textContent = this.plugin.settings.taskDateFormat === 'dataview' ? '[due:: 2026-07-11]' : '📅 2026-07-11';
+				const reloadNoteEl = setting.descEl.createEl('span');
+				reloadNoteEl.setCssProps({ 'display': 'none', 'margin-top': '6px', 'color': 'var(--color-accent)', 'font-size': 'var(--font-ui-small)' });
+				reloadNoteEl.textContent = 'Reload the plugin for this change to take effect.';
 			});
 		}
 
