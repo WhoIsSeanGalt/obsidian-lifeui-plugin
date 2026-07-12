@@ -1024,6 +1024,8 @@ body.is-mobile .lifeui-task-card-edit {
 
 .lifeui-task-card-date,
 .lifeui-task-card-priority,
+.lifeui-task-card-estimate,
+.lifeui-task-card-difficulty,
 .lifeui-task-card-id,
 .lifeui-task-card-depends {
 	display: flex;
@@ -1036,6 +1038,8 @@ body.is-mobile .lifeui-task-card-edit {
 
 .lifeui-task-card-date-label,
 .lifeui-task-card-priority-label,
+.lifeui-task-card-estimate-label,
+.lifeui-task-card-difficulty-label,
 .lifeui-task-card-id-label,
 .lifeui-task-card-depends-label {
 	flex-shrink: 0;
@@ -1044,6 +1048,8 @@ body.is-mobile .lifeui-task-card-edit {
 
 .lifeui-task-card-date-value,
 .lifeui-task-card-priority-value,
+.lifeui-task-card-estimate-value,
+.lifeui-task-card-difficulty-value,
 .lifeui-task-card-id-value,
 .lifeui-task-card-depends-value {
 	display: inline-flex;
@@ -1362,6 +1368,11 @@ body.is-mobile .lifeui-task-card-edit {
 	align-items: center;
 	gap: var(--size-4-2, 8px);
 	margin-bottom: var(--size-4-2, 8px);
+}
+
+.lifeui-toggle-field .lifeui-form-label {
+	margin-bottom: 0;
+	padding-right: var(--size-4-2, 8px);
 }
 
 .lifeui-toggle-field input[type="checkbox"] {

@@ -31,6 +31,7 @@ import {
 } from '../tasks/task-utils';
 import { openNewTaskWizard } from '../tasks/task-wizard';
 import { openTaskEditModal } from '../tasks/task-edit-modal';
+import { formatEstimateLabel } from '../tasks/tag-input';
 
 // PRD §2 Status lanes — all 6 always shown when board has cards
 
@@ -575,6 +576,34 @@ const TASK_REF_EMOJIS = {
 	dependsOn: '⛔',
 };
 
+const DIFFICULTY_EMOJIS: Record<string, string> = {
+	'1': '🟢',
+	'2': '🟡',
+	'3': '🔴',
+};
+
+const DIFFICULTY_LABELS: Record<string, string> = {
+	'1': 'Easy',
+	'2': 'Moderate',
+	'3': 'Hard',
+};
+
+function getDifficultyLevel(tags: string[]): string | null {
+	const tag = tags.find((t) => /^#1_When\/Effort\/\d$/.test(t));
+	const match = tag?.match(/^#1_When\/Effort\/(\d)$/);
+	return match?.[1] ?? null;
+}
+
+function getEstimateMinutes(tags: string[]): string | null {
+	const tag = tags.find((t) => /^#1_When\/Estimate\/\d+$/.test(t));
+	const match = tag?.match(/^#1_When\/Estimate\/(\d+)$/);
+	return match?.[1] ?? null;
+}
+
+function getContextTags(tags: string[]): string[] {
+	return tags.filter((t) => /^#[234]_/.test(t));
+}
+
 function renderProjectTaskBoard(
 	plugin: LifeUIPlugin,
 	el: HTMLElement,
@@ -850,16 +879,27 @@ function buildTaskCard(
 		}
 	});
 
-	// Visible metadata: tags, priority, and due date are always shown.
-	const hasVisibleMeta = card.parsed.tags.length > 0 || card.parsed.dueDate || card.parsed.priority;
+	const contextTags = getContextTags(card.parsed.tags);
+	const estimateMinutes = getEstimateMinutes(card.parsed.tags);
+	const difficultyLevel = getDifficultyLevel(card.parsed.tags);
+
+	// Visible metadata: Context, Estimated time, Priority, Difficulty, Due date.
+	const hasVisibleMeta = contextTags.length > 0 || estimateMinutes || card.parsed.priority || difficultyLevel || card.parsed.dueDate;
 	if (hasVisibleMeta) {
 		const visibleMeta = cardEl.createDiv({ cls: 'lifeui-task-card-visible-meta' });
 
-		if (card.parsed.tags.length > 0) {
+		if (contextTags.length > 0) {
 			const tagsRow = visibleMeta.createDiv({ cls: 'lifeui-task-card-tags' });
-			for (const tag of card.parsed.tags) {
+			for (const tag of contextTags) {
 				tagsRow.createSpan({ cls: 'lifeui-task-card-tag', text: tag });
 			}
+		}
+
+		if (estimateMinutes) {
+			const row = visibleMeta.createDiv({ cls: 'lifeui-task-card-estimate' });
+			row.createSpan({ cls: 'lifeui-task-card-estimate-label', text: 'Estimated time' });
+			const valueEl = row.createSpan({ cls: 'lifeui-task-card-estimate-value' });
+			valueEl.appendText(formatEstimateLabel(estimateMinutes));
 		}
 
 		if (card.parsed.priority) {
@@ -867,6 +907,17 @@ function buildTaskCard(
 			row.createSpan({ cls: 'lifeui-task-card-priority-label', text: 'Priority' });
 			const valueEl = row.createSpan({ cls: 'lifeui-task-card-priority-value' });
 			valueEl.appendText(card.parsed.priority);
+		}
+
+		if (difficultyLevel) {
+			const row = visibleMeta.createDiv({ cls: 'lifeui-task-card-difficulty' });
+			row.createSpan({ cls: 'lifeui-task-card-difficulty-label', text: 'Difficulty' });
+			const valueEl = row.createSpan({ cls: 'lifeui-task-card-difficulty-value' });
+			if (format === 'emoji') {
+				valueEl.appendText(DIFFICULTY_EMOJIS[difficultyLevel]!);
+			} else {
+				valueEl.appendText(DIFFICULTY_LABELS[difficultyLevel]!);
+			}
 		}
 
 		if (card.parsed.dueDate) {
@@ -880,7 +931,7 @@ function buildTaskCard(
 		}
 	}
 
-	// Expanded metadata container: everything except tags, priority, and due date.
+	// Expanded metadata container: dates, id, dependsOn, subtasks.
 	const meta = cardEl.createDiv({ cls: 'lifeui-task-card-meta' });
 
 	const dateFields: DateField[] = ['scheduledDate', 'startDate', 'createdDate', 'doneDate', 'cancelledDate'];
