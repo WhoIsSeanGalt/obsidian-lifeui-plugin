@@ -781,6 +781,263 @@ body.is-mobile .lifeui-board-card {
 	padding: var(--size-4-2, 8px);
 }
 
+/* ── Project task board cards ─────────────────────────────────────────────── */
+
+.lifeui-task-card {
+	cursor: default;
+}
+
+.lifeui-task-card-header {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2, 4px);
+	min-height: 28px;
+}
+
+.lifeui-task-card-description {
+	flex: 1;
+	font-size: var(--font-text-size, 14px);
+	color: var(--text-normal);
+	line-height: 1.3;
+	cursor: pointer;
+}
+
+.lifeui-task-card-description.lifeui-task-discarded {
+	text-decoration: line-through;
+}
+
+.lifeui-task-card-warning {
+	flex-shrink: 0;
+	font-size: 14px;
+	cursor: help;
+}
+
+.lifeui-task-card-edit {
+	flex-shrink: 0;
+	font-size: 14px;
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity 0.1s ease;
+}
+
+.lifeui-board-card:hover .lifeui-task-card-edit,
+body.is-mobile .lifeui-task-card-edit {
+	opacity: 1;
+}
+
+/* ── Task checkbox (board cards + subtasks) ─────────────────────────── */
+
+:root {
+	--lifeui-task-mask-unprocessed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='currentColor' stroke-width='2.5'%3E%3Ccircle cx='10' cy='10' r='6.5'/%3E%3C/svg%3E");
+	--lifeui-task-mask-prepared: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='currentColor' stroke-width='2.5'%3E%3Crect x='3' y='3' width='14' height='14' rx='2'/%3E%3C/svg%3E");
+	--lifeui-task-mask-blocked: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='currentColor' stroke-width='2'%3E%3Cpath d='M7 2h6l5 5v6l-5 5H7l-5-5V7l5-5z'/%3E%3C/svg%3E");
+	--lifeui-task-mask-activated: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='currentColor'%3E%3Crect x='2' y='2' width='16' height='16' rx='2' fill='none' stroke='currentColor' stroke-width='2'/%3E%3Crect x='3' y='3' width='7' height='14' rx='1.5'/%3E%3C/svg%3E");
+	--lifeui-task-mask-completed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10l4 4 8-8'/%3E%3C/svg%3E");
+	--lifeui-task-mask-discarded: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'%3E%3Crect x='3' y='3' width='14' height='14' rx='2'/%3E%3Cpath d='M6 10h8'/%3E%3C/svg%3E");
+}
+
+.lifeui-task-checkbox {
+	--lifeui-task-mask: var(--lifeui-task-mask-unprocessed);
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1em;
+	height: 1em;
+	cursor: pointer;
+}
+
+.lifeui-task-checkbox::before {
+	content: '';
+	display: inline-block;
+	width: 1em;
+	height: 1em;
+	background-color: var(--text-normal);
+	-webkit-mask-image: var(--lifeui-task-mask);
+	mask-image: var(--lifeui-task-mask);
+	-webkit-mask-size: contain;
+	mask-size: contain;
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+}
+
+.lifeui-task-symbol-unprocessed,
+.task-list-item[data-task="_"] .task-list-item-checkbox {
+	--lifeui-task-mask: var(--lifeui-task-mask-unprocessed);
+}
+
+.lifeui-task-symbol-prepared,
+.task-list-item[data-task=" "] .task-list-item-checkbox {
+	--lifeui-task-mask: var(--lifeui-task-mask-prepared);
+}
+
+.lifeui-task-symbol-blocked,
+.task-list-item[data-task="8"] .task-list-item-checkbox {
+	--lifeui-task-mask: var(--lifeui-task-mask-blocked);
+}
+
+.lifeui-task-symbol-activated,
+.task-list-item[data-task="/"] .task-list-item-checkbox {
+	--lifeui-task-mask: var(--lifeui-task-mask-activated);
+}
+
+.lifeui-task-symbol-completed,
+.task-list-item[data-task="x"] .task-list-item-checkbox,
+.task-list-item[data-task="X"] .task-list-item-checkbox {
+	--lifeui-task-mask: var(--lifeui-task-mask-completed);
+}
+
+.lifeui-task-symbol-discarded,
+.task-list-item[data-task="-"] .task-list-item-checkbox {
+	--lifeui-task-mask: var(--lifeui-task-mask-discarded);
+}
+
+.task-list-item input.task-list-item-checkbox:not(:checked) {
+	--lifeui-task-mask: var(--lifeui-task-mask-prepared);
+}
+
+.task-list-item[data-task="_"] input.task-list-item-checkbox,
+.task-list-item[data-task=" "] input.task-list-item-checkbox,
+.task-list-item[data-task="8"] input.task-list-item-checkbox,
+.task-list-item[data-task="/"] input.task-list-item-checkbox,
+.task-list-item[data-task="x"] input.task-list-item-checkbox,
+.task-list-item[data-task="X"] input.task-list-item-checkbox,
+.task-list-item[data-task="-"] input.task-list-item-checkbox,
+.task-list-item input.task-list-item-checkbox:not(:checked) {
+	appearance: none !important;
+	-webkit-appearance: none !important;
+	background: transparent !important;
+	border: none !important;
+	border-radius: 0 !important;
+	box-shadow: none !important;
+	outline: none !important;
+	width: 1em;
+	height: 1em;
+	cursor: pointer;
+	position: relative;
+}
+
+.task-list-item[data-task="_"] input.task-list-item-checkbox::after,
+.task-list-item[data-task=" "] input.task-list-item-checkbox::after,
+.task-list-item[data-task="8"] input.task-list-item-checkbox::after,
+.task-list-item[data-task="/"] input.task-list-item-checkbox::after,
+.task-list-item[data-task="x"] input.task-list-item-checkbox::after,
+.task-list-item[data-task="X"] input.task-list-item-checkbox::after,
+.task-list-item[data-task="-"] input.task-list-item-checkbox::after,
+.task-list-item input.task-list-item-checkbox:not(:checked)::after {
+	content: '' !important;
+	display: block;
+	position: absolute;
+	inset: 0;
+	background-color: var(--text-normal);
+	-webkit-mask-image: var(--lifeui-task-mask);
+	mask-image: var(--lifeui-task-mask);
+	-webkit-mask-size: contain;
+	mask-size: contain;
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	pointer-events: none;
+}
+
+/* ── Expanded task card metadata ────────────────────────────────────────── */
+
+.lifeui-task-card-meta {
+	display: none;
+	flex-direction: column;
+	gap: var(--size-2-2, 4px);
+	margin-top: var(--size-2-2, 4px);
+	padding-top: var(--size-2-2, 4px);
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.lifeui-task-card-expanded .lifeui-task-card-meta {
+	display: flex;
+}
+
+.lifeui-task-card-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-2-1, 2px);
+}
+
+.lifeui-task-card-tag {
+	display: inline-flex;
+	align-items: center;
+	font-size: var(--font-ui-smaller, 11px);
+	color: var(--text-muted);
+	background: var(--tag-background);
+	border-radius: 999px;
+	padding: 1px 6px;
+}
+
+.lifeui-task-card-date,
+.lifeui-task-card-priority {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-1, 2px);
+	font-size: var(--font-ui-smaller, 11px);
+	color: var(--text-faint);
+}
+
+.lifeui-task-card-date-icon,
+.lifeui-task-card-priority-emoji {
+	font-size: var(--font-ui-small, 12px);
+}
+
+/* ── Subtasks inside expanded card ──────────────────────────────────────── */
+
+.lifeui-task-card-subtasks {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-2-1, 2px);
+	padding-left: var(--size-2-4, 8px);
+	border-left: 2px solid var(--background-modifier-border);
+}
+
+.lifeui-task-card-subtask {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-1, 2px);
+	font-size: var(--font-ui-smaller, 11px);
+	color: var(--text-muted);
+}
+
+.lifeui-task-subtask-checkbox {
+	width: 0.9em;
+	height: 0.9em;
+}
+
+.lifeui-task-card-subtask-status {
+	margin-left: auto;
+	font-size: 10px;
+	color: var(--text-faint);
+	text-transform: capitalize;
+}
+
+/* ── Empty task board hint ──────────────────────────────────────────────── */
+
+.lifeui-empty-hint {
+	color: var(--text-faint);
+	font-size: var(--font-ui-small, 12px);
+	text-align: center;
+}
+
+.lifeui-board-loading,
+.lifeui-board-error {
+	padding: var(--size-4-4, 16px);
+	text-align: center;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small, 12px);
+}
+
+.lifeui-board-error {
+	color: var(--text-error);
+}
+
 /* ── Native date picker input ──────────────────────────────────────── */
 
 .lifeui-date-input {
@@ -834,4 +1091,305 @@ body.is-mobile .lifeui-board-card {
 
 .lifeui-timespan-helper--visible {
 	display: block;
+}
+
+.is-hidden {
+	display: none !important;
+}
+
+/* ── Tag chip input (wizard + edit modal context tags) ───────────────── */
+
+.lifeui-tag-chip-input {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-2, 8px);
+	margin-bottom: var(--size-4-2, 8px);
+}
+
+.lifeui-tag-chip-controls {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2, 8px);
+	flex-wrap: wrap;
+}
+
+.lifeui-tag-chip-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-1, 4px);
+}
+
+.lifeui-tag-chip-category,
+.lifeui-tag-chip-subcategory,
+.lifeui-tag-chip-leaf-input,
+.lifeui-tag-chip-leaf-select {
+	min-width: 120px;
+	padding: var(--size-4-1, 4px) var(--size-4-2, 8px);
+	border-radius: var(--radius-s, 4px);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
+	color: var(--text-normal);
+}
+
+.lifeui-tag-chip-add {
+	padding: var(--size-4-1, 4px) var(--size-4-3, 12px);
+	border-radius: var(--radius-s, 4px);
+}
+
+.lifeui-tag-chip-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-1, 4px);
+}
+
+.lifeui-tag-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-4-1, 4px);
+	padding: 2px var(--size-4-2, 8px);
+	background-color: var(--tag-background);
+	color: var(--tag-color);
+	border-radius: 999px;
+	font-size: var(--font-ui-small);
+}
+
+.lifeui-tag-chip-remove {
+	cursor: pointer;
+	font-weight: bold;
+	opacity: 0.7;
+}
+
+.lifeui-tag-chip-remove:hover {
+	opacity: 1;
+}
+
+.lifeui-tag-chip-error {
+	color: var(--text-accent);
+	font-weight: 600;
+	font-size: var(--font-ui-small);
+}
+
+.lifeui-tag-chip-leaf-suggestions {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-1, 4px);
+	max-height: 160px;
+	overflow-y: auto;
+	padding: var(--size-4-1, 4px);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s, 4px);
+	background-color: var(--background-primary);
+	z-index: 1;
+}
+
+.lifeui-tag-chip-leaf-suggestion {
+	padding: var(--size-4-1, 4px) var(--size-4-2, 8px);
+	border-radius: var(--radius-s, 4px);
+	cursor: pointer;
+}
+
+.lifeui-tag-chip-leaf-suggestion:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+/* ── Effort + priority segmented pickers ─────────────────────────────── */
+
+.lifeui-effort-picker,
+.lifeui-priority-picker {
+	display: flex;
+	gap: var(--size-4-1, 4px);
+	flex-wrap: wrap;
+	margin-bottom: var(--size-4-2, 8px);
+}
+
+.lifeui-effort-option,
+.lifeui-priority-option {
+	padding: var(--size-4-1, 4px) var(--size-4-3, 12px);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
+	color: var(--text-normal);
+	border-radius: var(--radius-s, 4px);
+	cursor: pointer;
+}
+
+.lifeui-effort-selected,
+.lifeui-priority-selected {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+	border-color: var(--interactive-accent);
+}
+
+/* ── NLP date input (wizard + edit modal) ────────────────────────────── */
+
+.lifeui-nlp-date-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-1, 4px);
+	margin-bottom: var(--size-4-2, 8px);
+}
+
+.lifeui-nlp-date-row {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2, 8px);
+}
+
+.lifeui-nlp-date-icon {
+	font-size: var(--font-text-size, 16px);
+}
+
+.lifeui-nlp-date-input {
+	flex: 1;
+	padding: var(--size-4-1, 4px) var(--size-4-2, 8px);
+	border-radius: var(--radius-s, 4px);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
+	color: var(--text-normal);
+}
+
+.lifeui-nlp-date-calendar {
+	padding: var(--size-4-1, 4px) var(--size-4-2, 8px);
+	border-radius: var(--radius-s, 4px);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
+	color: var(--text-normal);
+}
+
+.lifeui-nlp-date-helper {
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+	min-height: 1.2em;
+}
+
+.lifeui-nlp-date-row {
+	max-width: 280px;
+}
+
+.lifeui-nlp-date-calendar {
+	max-width: 110px;
+}
+
+/* ── Dependency + project typeahead pickers ──────────────────────────── */
+
+.lifeui-dependency-picker,
+.lifeui-project-search {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-2, 8px);
+	margin-bottom: var(--size-4-2, 8px);
+}
+
+.lifeui-dependency-input,
+.lifeui-project-search-input {
+	width: 100%;
+	padding: var(--size-4-1, 4px) var(--size-4-2, 8px);
+	border-radius: var(--radius-s, 4px);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
+	color: var(--text-normal);
+}
+
+.lifeui-dependency-results,
+.lifeui-project-search-results {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-1, 4px);
+	max-height: 200px;
+	overflow-y: auto;
+}
+
+.lifeui-dependency-result,
+.lifeui-project-result {
+	padding: var(--size-4-1, 4px) var(--size-4-2, 8px);
+	border-radius: var(--radius-s, 4px);
+	cursor: pointer;
+}
+
+.lifeui-dependency-result:hover,
+.lifeui-project-result:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+.lifeui-dependency-result-file,
+.lifeui-dependency-selected-file {
+	color: var(--text-accent);
+	margin-left: var(--size-4-1, 4px);
+	font-size: var(--font-ui-small);
+}
+
+.lifeui-dependency-selected {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-1, 4px);
+}
+
+.lifeui-dependency-selected-row {
+	display: flex;
+	align-items: center;
+	padding: var(--size-4-1, 4px) var(--size-4-2, 8px);
+	background-color: var(--background-secondary);
+	border-radius: var(--radius-s, 4px);
+}
+
+.lifeui-dependency-selected-remove {
+	margin-left: auto;
+	cursor: pointer;
+	font-weight: bold;
+}
+
+/* ── Task wizard / edit modal shared chrome ──────────────────────────── */
+
+.lifeui-wizard-step-label {
+	display: block;
+	font-weight: 600;
+	margin: var(--size-4-2, 8px) 0 var(--size-4-1, 4px);
+}
+
+.lifeui-wizard-hint {
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+	margin-top: var(--size-4-1, 4px);
+}
+
+.lifeui-forward-only-toggle {
+	margin: var(--size-4-2, 8px) 0;
+}
+
+.lifeui-status-picker,
+.lifeui-forward-only-toggle {
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--size-4-1, 4px);
+	padding: var(--size-4-1, 4px) 0;
+}
+
+.lifeui-status-picker .setting-item-info,
+.lifeui-forward-only-toggle .setting-item-info {
+	margin: 0;
+	padding: 0;
+}
+
+.lifeui-estimate-picker .setting-item-info {
+	display: none;
+}
+
+.lifeui-task-edit-modal .modal-content {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-2, 8px);
+}
+
+.lifeui-task-edit-footer {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--size-4-2, 8px);
+	margin-top: var(--size-4-3, 12px);
+	padding-top: var(--size-4-2, 8px);
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.modal.lifeui-task-wizard-modal,
+.modal.lifeui-task-edit-modal {
+	width: 640px;
+	max-width: 90vw;
 }

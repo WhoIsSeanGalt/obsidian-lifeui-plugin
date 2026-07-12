@@ -24,18 +24,22 @@ export class WizardModal<T extends object> extends Modal {
 	private nextBtn!: HTMLButtonElement;
 	private createBtn!: HTMLButtonElement;
 	private progressEl!: HTMLElement;
+	private readonly modalClass?: string;
 
-	constructor(app: App, plugin: LifeUIPlugin, title: string, steps: WizardStep<T>[], initialData: T, onSubmit: (data: T) => Promise<void>) {
+	constructor(app: App, plugin: LifeUIPlugin, title: string, steps: WizardStep<T>[], initialData: T, onSubmit: (data: T) => Promise<void>, modalClass?: string) {
 		super(app);
 		this.plugin = plugin;
 		this.wizardTitle = title;
 		this.steps = steps;
 		this.data = initialData;
 		this.onSubmit = onSubmit;
+		this.modalClass = modalClass;
 		this.stepStates = new Array<'completed' | 'skipped'>(steps.length).fill('completed');
 	}
 
 	override onOpen(): void {
+		this.modalEl.addClass('lifeui-wizard-modal');
+		if (this.modalClass) this.modalEl.addClass(this.modalClass);
 		this.contentEl.empty();
 		this.titleEl.textContent = this.buildTitle();
 		this.stepContainer = this.contentEl.createDiv({ cls: 'lifeui-wizard-step' });
@@ -111,6 +115,11 @@ export class WizardModal<T extends object> extends Modal {
 				this.goNext();
 			});
 		});
+		if (this.currentIndex === this.steps.length - 1) {
+			this.focusCreate();
+		} else if (this.currentIndex > 0) {
+			this.focusNext();
+		}
 	}
 
 	private goNext(): void {

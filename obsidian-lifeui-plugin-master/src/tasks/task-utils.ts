@@ -66,6 +66,15 @@ export function getTaskDateFormat(plugin: LifeUIPlugin, tasksData?: TasksPluginD
 	return plugin.settings.taskDateFormat ?? 'emoji';
 }
 
+/** Today's date as YYYY-MM-DD in local time. */
+export function getToday(): string {
+	const now = new Date();
+	const year = now.getFullYear();
+	const month = String(now.getMonth() + 1).padStart(2, '0');
+	const day = String(now.getDate()).padStart(2, '0');
+	return `${year}-${month}-${day}`;
+}
+
 /** Read Obsidian Tasks plugin data.json and build the LifeUI symbol map. Returns null if Tasks is not installed or unreadable. */
 export async function readTasksPluginData(plugin: LifeUIPlugin): Promise<TasksPluginData | null> {
 	const tasksEnabled = !!(plugin.app as AppWithInternalPlugins).plugins?.enabledPlugins?.has('obsidian-tasks-plugin');
@@ -88,13 +97,23 @@ export async function readTasksPluginData(plugin: LifeUIPlugin): Promise<TasksPl
 		const firstOnHold = onHold[0];
 		const secondOnHold = onHold[1];
 
+		const onHoldSymbols = new Set(onHold.map((s) => s.symbol));
+		const blockedSymbol = plugin.settings.taskBlockedTasksStatusName;
+		const unprocessedSymbol = plugin.settings.taskUnprocessedTasksStatusName;
+		const blockedStatus = blockedSymbol && onHoldSymbols.has(blockedSymbol)
+			? onHold.find((s) => s.symbol === blockedSymbol)
+			: firstOnHold;
+		const unprocessedStatus = unprocessedSymbol && onHoldSymbols.has(unprocessedSymbol)
+			? onHold.find((s) => s.symbol === unprocessedSymbol)
+			: secondOnHold;
+
 		const symbols: Record<LaneStatus, string> = {
 			prepared: plugin.settings.taskPreparedTasksSymbol || todo?.symbol || ' ',
 			activated: plugin.settings.taskActivatedTasksSymbol || inProgress?.symbol || '/',
 			completed: plugin.settings.taskCompletedTasksSymbol || done?.symbol || 'x',
 			discarded: plugin.settings.taskDiscardedTasksSymbol || cancelled?.symbol || '-',
-			blocked: plugin.settings.taskBlockedTasksStatusName || firstOnHold?.symbol || '8',
-			unprocessed: plugin.settings.taskUnprocessedTasksStatusName || secondOnHold?.symbol || firstOnHold?.symbol || '_',
+			blocked: blockedStatus?.symbol || firstOnHold?.symbol || '8',
+			unprocessed: unprocessedStatus?.symbol || secondOnHold?.symbol || firstOnHold?.symbol || '_',
 		};
 
 		const fmt = data['taskFormat'] as string | undefined;
@@ -205,7 +224,8 @@ export function parseTaskLine(line: string, format: TaskDateFormat): ParsedTask 
 		return match?.[1] ?? null;
 	};
 
-	const dependsOn = [...line.matchAll(regex.dependsOn)].map((m) => m[1]!).filter(Boolean);
+	const dependsOnRegex = new RegExp(regex.dependsOn.source, regex.dependsOn.flags.includes('g') ? regex.dependsOn.flags : `${regex.dependsOn.flags}g`);
+	const dependsOn = [...line.matchAll(dependsOnRegex)].map((m) => m[1]!).filter(Boolean);
 	const tags = [...line.matchAll(/(^|\s)(#[\w/]+)/g)].map((m) => m[2]!).filter(Boolean);
 	const priority = PRIORITY_EMOJIS.find((p) => line.includes(p)) ?? null;
 
@@ -243,4 +263,224 @@ export function isProcessed(line: string, format: TaskDateFormat): boolean {
 	const hasEstimate = /#1_When\/Estimate\/\d+/.test(line);
 	const hasContext = /#[234]_/.test(line);
 	return hasDue && hasEffort && hasEstimate && hasContext;
+}
+
+/** Generate a unique short alphanumeric task ID that does not collide with existing IDs. */
+export function generateTaskId(existingIds: Set<string>): string {
+	const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+	for (let attempts = 0; attempts < 100; attempts++) {
+		let id = '';
+		const length = 6 + Math.floor(Math.random() * 3); // 6-8 characters
+		for (let i = 0; i < length; i++) {
+			id += chars.charAt(Math.floor(Math.random() * chars.length));
+		}
+		if (!existingIds.has(id)) return id;
+	}
+	throw new Error('Unable to generate a unique task ID');
+}
+
+/** Collect every existing task ID (🆔 / [id::]) across the vault. */
+export async function getAllTaskIds(plugin: LifeUIPlugin, format: TaskDateFormat): Promise<Set<string>> {
+	const ids = new Set<string>();
+	for (const file of plugin.app.vault.getMarkdownFiles()) {
+		try {
+			const body = await plugin.app.vault.read(file);
+			const lines = body.split('\n');
+			for (const line of lines) {
+				const match = DATE_TOKEN_REGEX[format].id.exec(line);
+				if (match?.[1]) ids.add(match[1]);
+			}
+		} catch {
+			// Ignore unreadable files.
+		}
+	}
+	return ids;
+}
+
+/** Search all vault tasks for dependency typeahead matches. */
+export async function searchTaskRefs(plugin: LifeUIPlugin, query: string): Promise<TaskRef[]> {
+	const lower = query.toLowerCase();
+	const refs: TaskRef[] = [];
+	for (const file of plugin.app.vault.getMarkdownFiles()) {
+		try {
+			const body = await plugin.app.vault.read(file);
+			const lines = body.split('\n');
+			for (let i = 0; i < lines.length; i++) {
+				const line = lines[i]!;
+				if (!/^\s*-\s*\[[^\]]*\]/.test(line)) continue;
+				if (line.toLowerCase().includes(lower)) {
+					refs.push({ file, lineNumber: i, currentLine: line });
+				}
+			}
+		} catch {
+			// Ignore unreadable files.
+		}
+	}
+	return refs;
+}
+
+/** Find the vault task that carries a given ID. */
+export async function findTaskRefById(plugin: LifeUIPlugin, id: string, format: TaskDateFormat): Promise<TaskRef | null> {
+	for (const file of plugin.app.vault.getMarkdownFiles()) {
+		try {
+			const body = await plugin.app.vault.read(file);
+			const lines = body.split('\n');
+			const idRegex = DATE_TOKEN_REGEX[format].id;
+			for (let i = 0; i < lines.length; i++) {
+				const line = lines[i]!;
+				if (!/^\s*-\s*\[[^\]]*\]/.test(line)) continue;
+				const match = idRegex.exec(line);
+				if (match?.[1] === id) return { file, lineNumber: i, currentLine: line };
+			}
+		} catch {
+			// Ignore unreadable files.
+		}
+	}
+	return null;
+}
+
+/** Find every vault task that depends on the given ID. */
+export async function findTasksBlockingId(plugin: LifeUIPlugin, id: string, format: TaskDateFormat): Promise<TaskRef[]> {
+	const refs: TaskRef[] = [];
+	for (const file of plugin.app.vault.getMarkdownFiles()) {
+		try {
+			const body = await plugin.app.vault.read(file);
+			const lines = body.split('\n');
+			const regex = DATE_TOKEN_REGEX[format].dependsOn;
+			const globalRegex = new RegExp(regex.source, regex.flags.includes('g') ? regex.flags : `${regex.flags}g`);
+			for (let i = 0; i < lines.length; i++) {
+				const line = lines[i]!;
+				if (!/^\s*-\s*\[[^\]]*\]/.test(line)) continue;
+				const ids = [...line.matchAll(globalRegex)].map((m) => m[1]).filter(Boolean);
+				if (ids.includes(id)) refs.push({ file, lineNumber: i, currentLine: line });
+			}
+		} catch {
+			// Ignore unreadable files.
+		}
+	}
+	return refs;
+}
+
+/** Add an ID to the dependsOn token of a task line. */
+export function addDependencyToTaskLine(line: string, id: string, format: TaskDateFormat): string {
+	const regex = DATE_TOKEN_REGEX[format].dependsOn;
+	const match = regex.exec(line);
+	if (!match) {
+		return `${line} ${formatRefToken('dependsOn', id, format)}`;
+	}
+	const ids = match[1]!.split(',').map((s) => s.trim()).filter(Boolean);
+	if (ids.includes(id)) return line;
+	ids.push(id);
+	return line.replace(regex, formatRefToken('dependsOn', ids.join(', '), format));
+}
+
+/** Remove an ID from the dependsOn token of a task line, dropping the token if empty. */
+export function removeDependencyFromTaskLine(line: string, id: string, format: TaskDateFormat): string {
+	const regex = DATE_TOKEN_REGEX[format].dependsOn;
+	const match = regex.exec(line);
+	if (!match) return line;
+	const ids = match[1]!.split(',').map((s) => s.trim()).filter(Boolean).filter((x) => x !== id);
+	if (ids.length === 0) {
+		return line.replace(regex, '').replace(/\s+/g, ' ').trim();
+	}
+	return line.replace(regex, formatRefToken('dependsOn', ids.join(', '), format));
+}
+
+/** Add a dependsOn ID to a specific referenced task in the vault. */
+export async function addDependencyToRef(plugin: LifeUIPlugin, ref: TaskRef, dependsOnId: string, format: TaskDateFormat): Promise<void> {
+	const body = await plugin.app.vault.read(ref.file);
+	const lines = body.split('\n');
+	if (ref.lineNumber >= lines.length) throw new Error('Referenced task line no longer exists');
+	const line = lines[ref.lineNumber]!;
+	if (!/^\s*-\s*\[[^\]]*\]/.test(line)) throw new Error('Referenced task line has changed');
+	const updated = addDependencyToTaskLine(line, dependsOnId, format);
+	if (updated === line) return;
+	lines[ref.lineNumber] = updated;
+	await plugin.app.vault.modify(ref.file, lines.join('\n'));
+}
+
+/** Remove a dependsOn ID from a specific referenced task in the vault. */
+export async function removeDependencyFromRef(plugin: LifeUIPlugin, ref: TaskRef, dependsOnId: string, format: TaskDateFormat): Promise<void> {
+	const body = await plugin.app.vault.read(ref.file);
+	const lines = body.split('\n');
+	if (ref.lineNumber >= lines.length) throw new Error('Referenced task line no longer exists');
+	const line = lines[ref.lineNumber]!;
+	if (!/^\s*-\s*\[[^\]]*\]/.test(line)) throw new Error('Referenced task line has changed');
+	const updated = removeDependencyFromTaskLine(line, dependsOnId, format);
+	if (updated === line) return;
+	lines[ref.lineNumber] = updated;
+	await plugin.app.vault.modify(ref.file, lines.join('\n'));
+}
+
+/** Wizard/editing payload for a task. */
+export interface TaskWizardData {
+	targetFile: TFile;
+	description: string;
+	laneSymbol: string;
+	id?: string;
+	priority: 'none' | 'lowest' | 'low' | 'medium' | 'high' | 'highest';
+	dueDate: string;
+	scheduledDate: string;
+	startDate: string;
+	createdDate: string;
+	doneDate: string;
+	cancelledDate: string;
+	forwardOnly: boolean;
+	blockedBy: TaskRef[];
+	blocking: TaskRef[];
+	effortTag: '' | '1' | '2' | '3';
+	estimateTag: string;
+	contextTags: string[];
+}
+
+const PRIORITY_LABELS: Record<TaskWizardData['priority'], string> = {
+	none: '',
+	lowest: '⏬',
+	low: '🔽',
+	medium: '🔼',
+	high: '⏫',
+	highest: '🔺',
+};
+
+/** Build the canonical task line string from wizard/edit data. */
+export function serializeTaskLine(data: Partial<TaskWizardData>, format: TaskDateFormat): string {
+	const tags: string[] = [];
+	if (data.effortTag) tags.push(`#1_When/Effort/${data.effortTag}`);
+	if (data.estimateTag) tags.push(`#1_When/Estimate/${data.estimateTag}`);
+	for (const tag of data.contextTags ?? []) {
+		if (tag) tags.push(tag);
+	}
+
+	const priority = data.priority ? PRIORITY_LABELS[data.priority] : '';
+
+	const parts: string[] = [
+		data.description ?? '',
+		...tags,
+		priority,
+	];
+
+	const pushDate = (field: 'due' | 'scheduled' | 'start' | 'created' | 'done' | 'cancelled', value?: string) => {
+		if (value) parts.push(formatDateToken(field, value, format));
+	};
+	pushDate('due', data.dueDate);
+	pushDate('scheduled', data.scheduledDate);
+	pushDate('start', data.startDate);
+
+	const dependsOn = (data.blockedBy ?? []).map((ref) => {
+		const id = parseTaskLine(ref.currentLine, format).id;
+		return id ?? ref.lineNumber.toString();
+	}).filter(Boolean);
+	if (dependsOn.length > 0) {
+		parts.push(formatRefToken('dependsOn', dependsOn.join(', '), format));
+	}
+	if (data.id) {
+		parts.push(formatRefToken('id', data.id, format));
+	}
+
+	pushDate('created', data.createdDate);
+	pushDate('done', data.doneDate);
+	pushDate('cancelled', data.cancelledDate);
+
+	const line = parts.filter((p) => p).join(' ');
+	return `- [${data.laneSymbol ?? ' '}] ${line}`;
 }

@@ -297,6 +297,8 @@ export class LifeUISettingTab extends PluginSettingTab {
 		// Task Statuses Group
 		const taskGroup = createSettingsGroup(containerEl, 'Task Statuses');
 
+		const formatTasksStatusLabel = (s: TasksStatus) => `[${s.symbol || ' '}] - ${s.name}`;
+
 		if (tasksInstalled) {
 			if (tasksReadError) {
 				taskGroup.addSetting((setting) => {
@@ -332,7 +334,7 @@ export class LifeUISettingTab extends PluginSettingTab {
 						.setDesc(`${lane.type} status used for the ${lane.lifeUIName} lane.`)
 						.addDropdown(drop => {
 							for (const s of candidates) {
-								drop.addOption(s.symbol, `${s.symbol} — ${s.name}`);
+								drop.addOption(s.symbol, formatTasksStatusLabel(s));
 							}
 							drop.setValue(effectiveVal);
 							drop.onChange(async (value: string) => {
@@ -397,7 +399,7 @@ export class LifeUISettingTab extends PluginSettingTab {
 						.addDropdown(drop => {
 							blockedDropdown = drop;
 							for (const s of onHoldStatuses) {
-								drop.addOption(s.symbol, `${s.symbol} — ${s.name}`);
+								drop.addOption(s.symbol, formatTasksStatusLabel(s));
 							}
 							drop.setValue(effectiveBlocked);
 							drop.onChange(async (value: string) => {
@@ -417,7 +419,7 @@ export class LifeUISettingTab extends PluginSettingTab {
 							.addDropdown(drop => {
 								unprocessedDropdown = drop;
 								for (const s of onHoldStatuses) {
-									drop.addOption(s.symbol, `${s.symbol} — ${s.name}`);
+									drop.addOption(s.symbol, formatTasksStatusLabel(s));
 								}
 								drop.setValue(effectiveUnprocessed);
 								drop.onChange(async (value: string) => {
