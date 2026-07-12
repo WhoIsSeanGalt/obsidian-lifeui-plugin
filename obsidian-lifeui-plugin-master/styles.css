@@ -1064,12 +1064,13 @@ input.task-list-item-checkbox.lifeui-lp-discarded:checked::after {
 	transform: scale(0.8) !important;
 }
 
-/* Only discarded/cancelled tasks are struck through in the note body */
+/* Only discarded/cancelled tasks are struck through and subdued in the note body */
 .markdown-rendered .task-list-item.is-checked[data-task="x"],
 .markdown-rendered .task-list-item.is-checked[data-task="X"],
 .markdown-source-view.mod-cm6 .HyperMD-task-line[data-task="x"],
 .markdown-source-view.mod-cm6 .HyperMD-task-line[data-task="X"] {
 	text-decoration: none !important;
+	color: inherit !important;
 }
 
 .markdown-rendered .task-list-item[data-task="-"],
