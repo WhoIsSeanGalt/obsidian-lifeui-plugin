@@ -598,11 +598,6 @@ const TASK_REF_EMOJIS = {
 	dependsOn: '⛔',
 };
 
-const DIFFICULTY_EMOJIS: Record<string, string> = {
-	'1': '�',
-	'2': '�💪',
-	'3': '�💪💪',
-};
 
 const DIFFICULTY_LABELS: Record<string, string> = {
 	'1': 'Easy',

@@ -985,52 +985,69 @@ body.is-mobile .lifeui-task-card-edit {
 }
 
 /* Live preview lane-class checkbox overrides (replaces runtime <style> injection) */
-.task-list-item input.task-list-item-checkbox.lifeui-lp-unprocessed,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-prepared,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-blocked,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-activated,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-completed,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-discarded,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-unprocessed:checked,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-prepared:checked,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-blocked:checked,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-activated:checked,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-completed:checked,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-discarded:checked {
-	background-color: var(--text-normal) !important;
+input.task-list-item-checkbox.lifeui-lp-unprocessed,
+input.task-list-item-checkbox.lifeui-lp-prepared,
+input.task-list-item-checkbox.lifeui-lp-blocked,
+input.task-list-item-checkbox.lifeui-lp-activated,
+input.task-list-item-checkbox.lifeui-lp-completed,
+input.task-list-item-checkbox.lifeui-lp-discarded,
+input.task-list-item-checkbox.lifeui-lp-unprocessed:checked,
+input.task-list-item-checkbox.lifeui-lp-prepared:checked,
+input.task-list-item-checkbox.lifeui-lp-blocked:checked,
+input.task-list-item-checkbox.lifeui-lp-activated:checked,
+input.task-list-item-checkbox.lifeui-lp-completed:checked,
+input.task-list-item-checkbox.lifeui-lp-discarded:checked {
+	appearance: none !important;
+	-webkit-appearance: none !important;
+	background: var(--text-normal) !important;
+	border: none !important;
+	border-radius: 0 !important;
+	box-shadow: none !important;
+	outline: none !important;
+	width: 1em !important;
+	height: 1em !important;
+	cursor: pointer !important;
+	position: relative !important;
+	vertical-align: middle !important;
 	-webkit-mask-image: var(--lifeui-task-mask) !important;
 	mask-image: var(--lifeui-task-mask) !important;
+	-webkit-mask-size: contain !important;
+	mask-size: contain !important;
+	-webkit-mask-repeat: no-repeat !important;
+	mask-repeat: no-repeat !important;
+	-webkit-mask-position: center !important;
+	mask-position: center !important;
 }
 
-.task-list-item input.task-list-item-checkbox.lifeui-lp-unprocessed { --lifeui-task-mask: var(--lifeui-task-mask-unprocessed); }
-.task-list-item input.task-list-item-checkbox.lifeui-lp-prepared { --lifeui-task-mask: var(--lifeui-task-mask-prepared); }
-.task-list-item input.task-list-item-checkbox.lifeui-lp-blocked { --lifeui-task-mask: var(--lifeui-task-mask-blocked); }
-.task-list-item input.task-list-item-checkbox.lifeui-lp-activated { --lifeui-task-mask: var(--lifeui-task-mask-activated); }
-.task-list-item input.task-list-item-checkbox.lifeui-lp-completed { --lifeui-task-mask: var(--lifeui-task-mask-completed); }
-.task-list-item input.task-list-item-checkbox.lifeui-lp-discarded { --lifeui-task-mask: var(--lifeui-task-mask-discarded); }
+input.task-list-item-checkbox.lifeui-lp-unprocessed { --lifeui-task-mask: var(--lifeui-task-mask-unprocessed); }
+input.task-list-item-checkbox.lifeui-lp-prepared { --lifeui-task-mask: var(--lifeui-task-mask-prepared); }
+input.task-list-item-checkbox.lifeui-lp-blocked { --lifeui-task-mask: var(--lifeui-task-mask-blocked); }
+input.task-list-item-checkbox.lifeui-lp-activated { --lifeui-task-mask: var(--lifeui-task-mask-activated); }
+input.task-list-item-checkbox.lifeui-lp-completed { --lifeui-task-mask: var(--lifeui-task-mask-completed); }
+input.task-list-item-checkbox.lifeui-lp-discarded { --lifeui-task-mask: var(--lifeui-task-mask-discarded); }
 
-.task-list-item input.task-list-item-checkbox.lifeui-lp-prepared,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-prepared:checked {
+input.task-list-item-checkbox.lifeui-lp-prepared,
+input.task-list-item-checkbox.lifeui-lp-prepared:checked {
 	transform: scale(1.05) !important;
 }
 
-.task-list-item input.task-list-item-checkbox.lifeui-lp-activated,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-activated:checked {
+input.task-list-item-checkbox.lifeui-lp-activated,
+input.task-list-item-checkbox.lifeui-lp-activated:checked {
 	transform: scale(0.85) !important;
 }
 
-.task-list-item input.task-list-item-checkbox.lifeui-lp-unprocessed::after,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-prepared::after,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-blocked::after,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-activated::after,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-completed::after,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-discarded::after,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-unprocessed:checked::after,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-prepared:checked::after,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-blocked:checked::after,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-activated:checked::after,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-completed:checked::after,
-.task-list-item input.task-list-item-checkbox.lifeui-lp-discarded:checked::after {
+input.task-list-item-checkbox.lifeui-lp-unprocessed::after,
+input.task-list-item-checkbox.lifeui-lp-prepared::after,
+input.task-list-item-checkbox.lifeui-lp-blocked::after,
+input.task-list-item-checkbox.lifeui-lp-activated::after,
+input.task-list-item-checkbox.lifeui-lp-completed::after,
+input.task-list-item-checkbox.lifeui-lp-discarded::after,
+input.task-list-item-checkbox.lifeui-lp-unprocessed:checked::after,
+input.task-list-item-checkbox.lifeui-lp-prepared:checked::after,
+input.task-list-item-checkbox.lifeui-lp-blocked:checked::after,
+input.task-list-item-checkbox.lifeui-lp-activated:checked::after,
+input.task-list-item-checkbox.lifeui-lp-completed:checked::after,
+input.task-list-item-checkbox.lifeui-lp-discarded:checked::after {
 	display: none !important;
 }
 
