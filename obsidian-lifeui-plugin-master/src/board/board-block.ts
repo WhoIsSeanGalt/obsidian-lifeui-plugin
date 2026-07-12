@@ -1,4 +1,4 @@
-import { App, FuzzySuggestModal, MarkdownPostProcessorContext, MarkdownRenderChild, Notice, Plugin, TFile } from 'obsidian';
+import { App, FuzzySuggestModal, MarkdownPostProcessorContext, MarkdownRenderChild, MarkdownView, Notice, Plugin, TFile } from 'obsidian';
 
 interface AppWithInternalPlugins extends App {
 	plugins: { enabledPlugins: Set<string> };
@@ -60,8 +60,15 @@ class LifeUIBoardChild extends MarkdownRenderChild {
 
 // ─── Main dispatch ────────────────────────────────────────────────────────────
 
-function isEditMode(el: HTMLElement): boolean {
-	return el.closest('.cm-editor') !== null;
+function isEditMode(plugin: LifeUIPlugin, filePath: string): boolean {
+	let result = false;
+	plugin.app.workspace.iterateAllLeaves((leaf) => {
+		const view = leaf.view;
+		if (!(view instanceof MarkdownView)) return;
+		if (view.file?.path !== filePath) return;
+		if (view.getState()['mode'] === 'source') result = true;
+	});
+	return result;
 }
 
 function renderBoard(plugin: LifeUIPlugin, el: HTMLElement, filePath: string, registry: NoteListenerRegistry): void {
@@ -84,7 +91,7 @@ function renderBoard(plugin: LifeUIPlugin, el: HTMLElement, filePath: string, re
 
 	const objectType = fmStr(cache.frontmatter['object'] as unknown).toLowerCase();
 	let depPaths: string[] = [];
-	const isEdit = isEditMode(el);
+	const isEdit = isEditMode(plugin, filePath);
 
 	switch (objectType) {
 		case 'goals':
@@ -111,7 +118,17 @@ function renderBoard(plugin: LifeUIPlugin, el: HTMLElement, filePath: string, re
 
 // ─── Goals board ─────────────────────────────────────────────────────────────
 
+function renderEditModeNotice(el: HTMLElement, boardName: string): void {
+	const notice = el.createDiv({ cls: 'lifeui-board-loading' });
+	notice.textContent = `Switch note to preview mode to render the ${boardName} board.`;
+}
+
 function renderGoalsBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile, isEditMode: boolean, scrollToArea?: string): string[] {
+	if (isEditMode) {
+		renderEditModeNotice(el, 'Goals');
+		return [];
+	}
+
 	const areaNotes = getAreaNotes(plugin);
 	const allObjectives = getObjectiveNotes(plugin);
 
@@ -477,6 +494,11 @@ class ParentSuggestModal extends FuzzySuggestModal<ParentCandidate> {
 // ─── Status board (Area/Objective/KR) ────────────────────────────────────────
 
 function renderStatusBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile, childType: string, childTypePlural: string, scrollToLane?: string, isEditMode = false): string[] {
+	if (isEditMode) {
+		renderEditModeNotice(el, childTypePlural);
+		return [];
+	}
+
 	renderParentBreadcrumb(plugin, el, hostFile);
 
 	const children = resolveChildNotes(plugin, hostFile, childType);
@@ -577,9 +599,9 @@ const TASK_REF_EMOJIS = {
 };
 
 const DIFFICULTY_EMOJIS: Record<string, string> = {
-	'1': '🟢',
-	'2': '🟡',
-	'3': '🔴',
+	'1': '�',
+	'2': '�💪',
+	'3': '�💪💪',
 };
 
 const DIFFICULTY_LABELS: Record<string, string> = {
@@ -611,6 +633,11 @@ function renderProjectTaskBoard(
 	scrollToLane?: string,
 	isEditMode = false,
 ): string[] {
+	if (isEditMode) {
+		renderEditModeNotice(el, 'task');
+		return [hostFile.path];
+	}
+
 	renderParentBreadcrumb(plugin, el, hostFile);
 
 	const cache = plugin.app.metadataCache.getFileCache(hostFile);
@@ -639,7 +666,7 @@ async function renderWithTasksData(
 	scrollToLane: string | undefined,
 	isEditMode: boolean,
 ): Promise<void> {
-	const loading = view.createDiv({ cls: 'lifeui-board-loading', text: 'Loading task board…' });
+	const loading = view.createDiv({ cls: 'lifeui-board-loading', text: 'Switch note to preview mode to render the task board.' });
 	try {
 		const [tasksData, body] = await Promise.all([
 			readTasksPluginData(plugin),
@@ -913,8 +940,11 @@ function buildTaskCard(
 			const row = visibleMeta.createDiv({ cls: 'lifeui-task-card-difficulty' });
 			row.createSpan({ cls: 'lifeui-task-card-difficulty-label', text: 'Difficulty' });
 			const valueEl = row.createSpan({ cls: 'lifeui-task-card-difficulty-value' });
-			if (format === 'emoji') {
-				valueEl.appendText(DIFFICULTY_EMOJIS[difficultyLevel]!);
+			const count = parseInt(difficultyLevel, 10);
+			if (!isNaN(count)) {
+				for (let i = 0; i < count; i++) {
+					valueEl.createSpan({ cls: 'lifeui-difficulty-icon' });
+				}
 			} else {
 				valueEl.appendText(DIFFICULTY_LABELS[difficultyLevel]!);
 			}
