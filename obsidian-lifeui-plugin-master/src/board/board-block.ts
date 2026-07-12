@@ -1,4 +1,8 @@
 import { App, FuzzySuggestModal, MarkdownPostProcessorContext, MarkdownRenderChild, Plugin, TFile } from 'obsidian';
+
+interface AppWithInternalPlugins extends App {
+	plugins: { enabledPlugins: Set<string> };
+}
 import Sortable from 'sortablejs';
 import { NoteListenerRegistry } from '../utils/note-listener';
 import { resolveChildNotes, ChildNoteRef, extractWikilinkTarget } from '../utils/parent-resolver';
@@ -10,10 +14,9 @@ import { createAreaCommand } from '../commands/create-area';
 import { createObjectiveCommand } from '../commands/create-objective';
 import { createKeyResultCommand } from '../commands/create-key-result';
 import { createProjectCommand } from '../commands/create-project';
+import { STATUS_LANES, type LaneStatus } from '../tasks/task-utils';
 
 // PRD §2 Status lanes — all 6 always shown when board has cards
-const STATUS_LANES = ['unprocessed', 'prepared', 'blocked', 'activated', 'completed', 'discarded'] as const;
-type LaneStatus = typeof STATUS_LANES[number];
 
 export function createBoardProcessor(plugin: LifeUIPlugin, registry: NoteListenerRegistry) {
 	return (_source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext) => {
@@ -904,6 +907,12 @@ function appendChildLink(plugin: Plugin, list: HTMLElement, ref: ChildNoteRef): 
 }
 
 function appendMiniTaskBar(plugin: Plugin, card: HTMLElement, projectFile: TFile): void {
+	const lifePlugin = plugin as LifeUIPlugin;
+	const tasksInstalled = !!(plugin.app as AppWithInternalPlugins).plugins?.enabledPlugins?.has('obsidian-tasks-plugin');
+	const completedSymbol = tasksInstalled
+		? (lifePlugin.settings.taskCompletedTasksSymbol || lifePlugin.settings.taskSymbolCompleted || 'x')
+		: (lifePlugin.settings.taskSymbolCompleted || 'x');
+
 	const cache = plugin.app.metadataCache.getFileCache(projectFile);
 	let done = 0;
 	let total = 0;
@@ -912,7 +921,7 @@ function appendMiniTaskBar(plugin: Plugin, card: HTMLElement, projectFile: TFile
 	for (const item of listItems) {
 		if (item.task !== undefined) {
 			total++;
-			if (item.task === 'x' || item.task === 'X') done++;
+			if (item.task === completedSymbol) done++;
 		}
 	}
 

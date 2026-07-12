@@ -41,7 +41,7 @@ export function createAreaCommand(plugin: LifeUIPlugin): void {
 			render: (container, data, updateData, wizard) => {
 				// eslint-disable-next-line obsidianmd/ui/sentence-case
 				container.createEl('label', { cls: 'lifeui-wizard-step-label lifeui-wizard-no-border', text: 'Related Objectives' });
-				const candidates = findChildCandidates(plugin, 'objective', 'area', plugin.settings.areasFolder);
+				const candidates = findChildCandidates(plugin, 'objective', 'area', plugin.resolvePath('areasFolder'));
 				new TokenInput(container, {
 					candidates,
 					displayName: (f) => getDisplayName(plugin, f),
@@ -56,13 +56,13 @@ export function createAreaCommand(plugin: LifeUIPlugin): void {
 
 	new WizardModal(plugin.app, plugin, 'New Area', steps, initialData, async (data) => {
 		const name = data.name.trim();
-		const folderPath = normalizePath(plugin.settings.areasFolder);
+		const folderPath = normalizePath(plugin.resolvePath('areasFolder'));
 		const fileName = `${name}.md`;
 		const file = await createNoteFromTemplateOrInline(plugin, {
 			folderPath,
 			fileName,
 			noteType: 'area',
-			templatePath: plugin.settings.areaTemplate,
+			templatePath: plugin.resolvePath('areaTemplate'),
 			templateValues: {
 				name,
 				aliases: `["${name}"]`,
@@ -85,7 +85,7 @@ export function createAreaCommand(plugin: LifeUIPlugin): void {
 function validateAreaName(plugin: LifeUIPlugin, name: string): string | null {
 	const trimmed = name.trim();
 	if (!trimmed) return 'Name is required.';
-	const folderPath = normalizePath(plugin.settings.areasFolder);
+	const folderPath = normalizePath(plugin.resolvePath('areasFolder'));
 	const fullPath = normalizePath(`${folderPath}/${trimmed}.md`);
 	const existing = plugin.app.vault.getAbstractFileByPath(fullPath);
 	if (existing) return `A file named "${trimmed}.md" already exists in ${folderPath}.`;

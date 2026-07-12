@@ -102,7 +102,7 @@ export function createKeyResultCommand(plugin: LifeUIPlugin, initialObjective?: 
 			id: 'objective',
 			required: false,
 			render: (container, data, updateData) => {
-				const candidates = findParentCandidates(plugin, 'objective', plugin.settings.objectivesFolder);
+				const candidates = findParentCandidates(plugin, 'objective', plugin.resolvePath('objectivesFolder'));
 				// eslint-disable-next-line obsidianmd/ui/sentence-case
 				new Setting(container).setClass('lifeui-wizard-no-border').setName('Related Objective').addDropdown((dropdown) => {
 					dropdown.addOption('', 'None');
@@ -124,7 +124,7 @@ export function createKeyResultCommand(plugin: LifeUIPlugin, initialObjective?: 
 			render: (container, data, updateData, wizard) => {
 				// eslint-disable-next-line obsidianmd/ui/sentence-case
 				container.createEl('label', { cls: 'lifeui-wizard-step-label lifeui-wizard-no-border', text: 'Related Projects' });
-				const candidates = findChildCandidates(plugin, 'project', 'key-result', plugin.settings.keyResultsFolder);
+				const candidates = findChildCandidates(plugin, 'project', 'key-result', plugin.resolvePath('keyResultsFolder'));
 				new TokenInput(container, {
 					candidates,
 					displayName: (f) => getDisplayName(plugin, f),
@@ -140,7 +140,7 @@ export function createKeyResultCommand(plugin: LifeUIPlugin, initialObjective?: 
 	new WizardModal(plugin.app, plugin, 'New Key Result', steps, initialData, async (data) => {
 		const plainName = data.name.trim();
 		const fileName = `${getDatePrefix()}${plainName}.md`;
-		const folderPath = normalizePath(plugin.settings.keyResultsFolder);
+		const folderPath = normalizePath(plugin.resolvePath('keyResultsFolder'));
 		const isManual = data.tracking === 'manual';
 		const targetNum = isManual ? Number(data.target) : 0;
 		const progressNum = isManual ? Number(data.progress) : 0;
@@ -185,7 +185,7 @@ export function createKeyResultCommand(plugin: LifeUIPlugin, initialObjective?: 
 			folderPath,
 			fileName,
 			noteType: 'key-result',
-			templatePath: plugin.settings.keyResultTemplate,
+			templatePath: plugin.resolvePath('keyResultTemplate'),
 			templateValues,
 		});
 		await applyFrontMatter(plugin, file, properties);
@@ -238,7 +238,7 @@ function validateKeyResultName(plugin: LifeUIPlugin, name: string): string | nul
 	const trimmed = name.trim();
 	if (!trimmed) return 'Name is required.';
 	const fileName = `${getDatePrefix()}${trimmed}.md`;
-	const folderPath = normalizePath(plugin.settings.keyResultsFolder);
+	const folderPath = normalizePath(plugin.resolvePath('keyResultsFolder'));
 	const fullPath = normalizePath(`${folderPath}/${fileName}`);
 	if (plugin.app.vault.getAbstractFileByPath(fullPath)) {
 		return `A file named "${fileName}" already exists in ${folderPath}.`;

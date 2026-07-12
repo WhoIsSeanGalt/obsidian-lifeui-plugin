@@ -9,7 +9,7 @@ import {
 } from './note-creation';
 
 export async function createOrOpenGoals(plugin: LifeUIPlugin): Promise<void> {
-	const goalsPath = normalizePath(plugin.settings.goalsFile);
+	const goalsPath = normalizePath(plugin.resolvePath('goalsFile'));
 	const file = plugin.app.vault.getAbstractFileByPath(goalsPath);
 
 	if (file instanceof TFile) {
@@ -25,7 +25,7 @@ export async function createOrOpenGoals(plugin: LifeUIPlugin): Promise<void> {
 		folderPath,
 		fileName,
 		noteType: 'goals',
-		templatePath: plugin.settings.goalsTemplate,
+		templatePath: plugin.resolvePath('goalsTemplate'),
 		templateValues: {
 			name: basename,
 			aliases: `["${basename}"]`,

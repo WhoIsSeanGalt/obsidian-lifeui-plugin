@@ -86,7 +86,7 @@ export function createObjectiveCommand(plugin: LifeUIPlugin, initialArea?: TFile
 			id: 'area',
 			required: false,
 			render: (container, data, updateData) => {
-				const candidates = findParentCandidates(plugin, 'area', plugin.settings.areasFolder);
+				const candidates = findParentCandidates(plugin, 'area', plugin.resolvePath('areasFolder'));
 				// eslint-disable-next-line obsidianmd/ui/sentence-case
 				new Setting(container).setClass('lifeui-wizard-no-border').setName('Related Area').addDropdown((dropdown) => {
 					dropdown.addOption('', 'None');
@@ -107,7 +107,7 @@ export function createObjectiveCommand(plugin: LifeUIPlugin, initialArea?: TFile
 			render: (container, data, updateData, wizard) => {
 				// eslint-disable-next-line obsidianmd/ui/sentence-case
 				container.createEl('label', { cls: 'lifeui-wizard-step-label lifeui-wizard-no-border', text: 'Related Key Results' });
-				const candidates = findChildCandidates(plugin, 'key-result', 'objective', plugin.settings.objectivesFolder);
+				const candidates = findChildCandidates(plugin, 'key-result', 'objective', plugin.resolvePath('objectivesFolder'));
 				new TokenInput(container, {
 					candidates,
 					displayName: (f) => getDisplayName(plugin, f),
@@ -123,12 +123,12 @@ export function createObjectiveCommand(plugin: LifeUIPlugin, initialArea?: TFile
 	new WizardModal(plugin.app, plugin, 'New Objective', steps, initialData, async (data) => {
 		const plainName = data.name.trim();
 		const fileName = `${getDatePrefix()}${plainName}.md`;
-		const folderPath = normalizePath(plugin.settings.objectivesFolder);
+		const folderPath = normalizePath(plugin.resolvePath('objectivesFolder'));
 		const file = await createNoteFromTemplateOrInline(plugin, {
 			folderPath,
 			fileName,
 			noteType: 'objective',
-			templatePath: plugin.settings.objectiveTemplate,
+			templatePath: plugin.resolvePath('objectiveTemplate'),
 			templateValues: {
 				name: plainName,
 				aliases: `["${plainName}"]`,
@@ -170,7 +170,7 @@ function validateObjectiveName(plugin: LifeUIPlugin, name: string): string | nul
 	const trimmed = name.trim();
 	if (!trimmed) return 'Name is required.';
 	const fileName = `${getDatePrefix()}${trimmed}.md`;
-	const folderPath = normalizePath(plugin.settings.objectivesFolder);
+	const folderPath = normalizePath(plugin.resolvePath('objectivesFolder'));
 	const fullPath = normalizePath(`${folderPath}/${fileName}`);
 	if (plugin.app.vault.getAbstractFileByPath(fullPath)) {
 		return `A file named "${fileName}" already exists in ${folderPath}.`;

@@ -82,7 +82,7 @@ export function createProjectCommand(plugin: LifeUIPlugin, initialKeyResult?: TF
 			id: 'key-result',
 			required: false,
 			render: (container, data, updateData, wizard) => {
-				const candidates = findParentCandidates(plugin, 'key-result', plugin.settings.keyResultsFolder);
+				const candidates = findParentCandidates(plugin, 'key-result', plugin.resolvePath('keyResultsFolder'));
 				// eslint-disable-next-line obsidianmd/ui/sentence-case
 				new Setting(container).setClass('lifeui-wizard-no-border').setName('Related Key Result').addDropdown((dropdown) => {
 					dropdown.addOption('', 'None');
@@ -103,12 +103,12 @@ export function createProjectCommand(plugin: LifeUIPlugin, initialKeyResult?: TF
 	new WizardModal(plugin.app, plugin, 'New Project', steps, initialData, async (data) => {
 		const plainName = data.name.trim();
 		const fileName = `${getDatePrefix()}${plainName}.md`;
-		const folderPath = normalizePath(plugin.settings.projectsFolder);
+		const folderPath = normalizePath(plugin.resolvePath('projectsFolder'));
 		const file = await createNoteFromTemplateOrInline(plugin, {
 			folderPath,
 			fileName,
 			noteType: 'project',
-			templatePath: plugin.settings.projectTemplate,
+			templatePath: plugin.resolvePath('projectTemplate'),
 			templateValues: {
 				name: plainName,
 				aliases: `["${plainName}"]`,
@@ -147,7 +147,7 @@ function validateProjectName(plugin: LifeUIPlugin, name: string): string | null 
 	const trimmed = name.trim();
 	if (!trimmed) return 'Name is required.';
 	const fileName = `${getDatePrefix()}${trimmed}.md`;
-	const folderPath = normalizePath(plugin.settings.projectsFolder);
+	const folderPath = normalizePath(plugin.resolvePath('projectsFolder'));
 	const fullPath = normalizePath(`${folderPath}/${fileName}`);
 	if (plugin.app.vault.getAbstractFileByPath(fullPath)) {
 		return `A file named "${fileName}" already exists in ${folderPath}.`;

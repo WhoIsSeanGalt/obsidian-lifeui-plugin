@@ -1,5 +1,5 @@
 import { Plugin } from 'obsidian';
-import { DEFAULT_SETTINGS, LifeUIPluginSettings, LifeUISettingTab } from "./settings";
+import { DEFAULT_SETTINGS, PATH_DEFAULTS, LifeUIPluginSettings, LifeUISettingTab } from "./settings";
 import { createProgressProcessor } from "./progress/progress-block";
 import { createBoardProcessor } from "./board/board-block";
 import { NoteListenerRegistry } from "./utils/note-listener";
@@ -33,6 +33,11 @@ export default class LifeUIPlugin extends Plugin {
 
 	onunload() {
 		this.listenerRegistry.teardownAll();
+	}
+
+	/** Resolve a path setting, falling back to PATH_DEFAULTS if the stored value is empty. */
+	resolvePath(key: keyof typeof PATH_DEFAULTS): string {
+		return this.settings[key] || PATH_DEFAULTS[key];
 	}
 
 	async loadSettings() {

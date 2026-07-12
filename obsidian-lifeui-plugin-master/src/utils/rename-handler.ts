@@ -21,6 +21,7 @@
 
 import { normalizePath, Notice, Plugin, TFile } from 'obsidian';
 import { fmStr } from './fm-str';
+import { PATH_DEFAULTS } from '../settings';
 
 /** Regex that strips a leading YYYY-MM-DD date prefix from a basename. */
 const DATE_PREFIX_RE = /^\d{4}-\d{2}-\d{2} /;
@@ -239,10 +240,10 @@ export function makeGetExpectedFolder(settings: {
 }): GetExpectedFolderFn {
 	return (parentType: ManagedType): string => {
 		switch (parentType) {
-			case 'area': return normalizePath(settings.areasFolder);
-			case 'objective': return normalizePath(settings.objectivesFolder);
-			case 'key-result': return normalizePath(settings.keyResultsFolder);
-			case 'project': return normalizePath(settings.projectsFolder);
+			case 'area': return normalizePath(settings.areasFolder || PATH_DEFAULTS.areasFolder);
+			case 'objective': return normalizePath(settings.objectivesFolder || PATH_DEFAULTS.objectivesFolder);
+			case 'key-result': return normalizePath(settings.keyResultsFolder || PATH_DEFAULTS.keyResultsFolder);
+			case 'project': return normalizePath(settings.projectsFolder || PATH_DEFAULTS.projectsFolder);
 		}
 	};
 }
