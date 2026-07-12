@@ -545,6 +545,36 @@ interface TaskCard {
 	subtasks: TaskCard[];
 }
 
+type DateField = 'dueDate' | 'scheduledDate' | 'startDate' | 'createdDate' | 'doneDate' | 'cancelledDate';
+
+const TASK_DATE_LABELS: Record<DateField, string> = {
+	dueDate: 'Due',
+	scheduledDate: 'Scheduled',
+	startDate: 'Start',
+	createdDate: 'Created',
+	doneDate: 'Completion',
+	cancelledDate: 'Cancelled',
+};
+
+const TASK_DATE_EMOJIS: Record<DateField, string> = {
+	dueDate: '📅',
+	scheduledDate: '⏳',
+	startDate: '🛫',
+	createdDate: '➕',
+	doneDate: '✅',
+	cancelledDate: '❌',
+};
+
+const TASK_REF_LABELS = {
+	id: 'ID',
+	dependsOn: 'Depends On',
+};
+
+const TASK_REF_EMOJIS = {
+	id: '🆔',
+	dependsOn: '⛔',
+};
+
 function renderProjectTaskBoard(
 	plugin: LifeUIPlugin,
 	el: HTMLElement,
@@ -791,14 +821,12 @@ function buildTaskCard(
 	const issues = getTaskIssues(card, format);
 	if (issues.length > 0) {
 		const warning = header.createDiv({ cls: 'lifeui-task-card-warning' });
-		warning.textContent = '⚠';
-		warning.setAttribute('aria-label', issues.join(' · '));
 		warning.title = issues.join(' · ');
 	}
 
 	const editBtn = header.createDiv({ cls: 'lifeui-task-card-edit' });
 	editBtn.setAttribute('aria-label', 'Edit task');
-	editBtn.textContent = '✏️';
+	editBtn.title = 'Edit task';
 	editBtn.addEventListener('click', (e) => {
 		e.stopPropagation();
 		void openTaskEditModal(plugin, hostFile, card.lineNumber);
@@ -822,35 +850,70 @@ function buildTaskCard(
 		}
 	});
 
-	// Expanded metadata container
-	const meta = cardEl.createDiv({ cls: 'lifeui-task-card-meta' });
+	// Visible metadata: tags, priority, and due date are always shown.
+	const hasVisibleMeta = card.parsed.tags.length > 0 || card.parsed.dueDate || card.parsed.priority;
+	if (hasVisibleMeta) {
+		const visibleMeta = cardEl.createDiv({ cls: 'lifeui-task-card-visible-meta' });
 
-	if (card.parsed.tags.length > 0) {
-		const tagsRow = meta.createDiv({ cls: 'lifeui-task-card-tags' });
-		for (const tag of card.parsed.tags) {
-			tagsRow.createSpan({ cls: 'lifeui-task-card-tag', text: tag });
+		if (card.parsed.tags.length > 0) {
+			const tagsRow = visibleMeta.createDiv({ cls: 'lifeui-task-card-tags' });
+			for (const tag of card.parsed.tags) {
+				tagsRow.createSpan({ cls: 'lifeui-task-card-tag', text: tag });
+			}
+		}
+
+		if (card.parsed.priority) {
+			const row = visibleMeta.createDiv({ cls: 'lifeui-task-card-priority' });
+			row.createSpan({ cls: 'lifeui-task-card-priority-label', text: 'Priority' });
+			const valueEl = row.createSpan({ cls: 'lifeui-task-card-priority-value' });
+			valueEl.appendText(card.parsed.priority);
+		}
+
+		if (card.parsed.dueDate) {
+			const row = visibleMeta.createDiv({ cls: 'lifeui-task-card-date' });
+			row.createSpan({ cls: 'lifeui-task-card-date-label', text: TASK_DATE_LABELS.dueDate });
+			const valueEl = row.createSpan({ cls: 'lifeui-task-card-date-value' });
+			if (format === 'emoji') {
+				valueEl.createSpan({ cls: 'lifeui-task-card-date-icon', text: TASK_DATE_EMOJIS.dueDate });
+			}
+			valueEl.appendText(card.parsed.dueDate);
 		}
 	}
 
-	const dateFields: Array<[keyof ParsedTask, string]> = [
-		['dueDate', '📅'],
-		['scheduledDate', '⏳'],
-		['startDate', '🛫'],
-		['createdDate', '➕'],
-		['doneDate', '✅'],
-		['cancelledDate', '❌'],
-	];
-	for (const [key, icon] of dateFields) {
+	// Expanded metadata container: everything except tags, priority, and due date.
+	const meta = cardEl.createDiv({ cls: 'lifeui-task-card-meta' });
+
+	const dateFields: DateField[] = ['scheduledDate', 'startDate', 'createdDate', 'doneDate', 'cancelledDate'];
+	for (const key of dateFields) {
 		const value = card.parsed[key];
 		if (typeof value !== 'string') continue;
 		const row = meta.createDiv({ cls: 'lifeui-task-card-date' });
-		row.createSpan({ cls: 'lifeui-task-card-date-icon', text: icon });
-		row.createSpan({ cls: 'lifeui-task-card-date-value', text: value });
+		row.createSpan({ cls: 'lifeui-task-card-date-label', text: TASK_DATE_LABELS[key] });
+		const valueEl = row.createSpan({ cls: 'lifeui-task-card-date-value' });
+		if (format === 'emoji') {
+			valueEl.createSpan({ cls: 'lifeui-task-card-date-icon', text: TASK_DATE_EMOJIS[key] });
+		}
+		valueEl.appendText(value);
 	}
 
-	if (card.parsed.priority) {
-		const row = meta.createDiv({ cls: 'lifeui-task-card-priority' });
-		row.createSpan({ cls: 'lifeui-task-card-priority-emoji', text: card.parsed.priority });
+	if (card.parsed.id) {
+		const row = meta.createDiv({ cls: 'lifeui-task-card-id' });
+		row.createSpan({ cls: 'lifeui-task-card-id-label', text: TASK_REF_LABELS.id });
+		const valueEl = row.createSpan({ cls: 'lifeui-task-card-id-value' });
+		if (format === 'emoji') {
+			valueEl.createSpan({ cls: 'lifeui-task-card-id-icon', text: TASK_REF_EMOJIS.id });
+		}
+		valueEl.appendText(card.parsed.id);
+	}
+
+	if (card.parsed.dependsOn.length > 0) {
+		const row = meta.createDiv({ cls: 'lifeui-task-card-depends' });
+		row.createSpan({ cls: 'lifeui-task-card-depends-label', text: TASK_REF_LABELS.dependsOn });
+		const valueEl = row.createSpan({ cls: 'lifeui-task-card-depends-value' });
+		if (format === 'emoji') {
+			valueEl.createSpan({ cls: 'lifeui-task-card-depends-icon', text: TASK_REF_EMOJIS.dependsOn });
+		}
+		valueEl.appendText(card.parsed.dependsOn.join(', '));
 	}
 
 	if (card.subtasks.length > 0) {

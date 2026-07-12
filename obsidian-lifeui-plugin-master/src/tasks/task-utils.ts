@@ -229,12 +229,19 @@ export function parseTaskLine(line: string, format: TaskDateFormat): ParsedTask 
 	const tags = [...line.matchAll(/(^|\s)(#[\w/]+)/g)].map((m) => m[2]!).filter(Boolean);
 	const priority = PRIORITY_EMOJIS.find((p) => line.includes(p)) ?? null;
 
-	let description = line.replace(/^-\s*\[[^\]]*\]\s*/, '');
-	for (const tag of tags) description = description.replace(tag, '');
-	for (const emoji of PRIORITY_EMOJIS) description = description.replace(emoji, '');
-	for (const field of ['due', 'scheduled', 'start', 'created', 'done', 'cancelled', 'id', 'dependsOn'] as const) {
-		description = description.replace(regex[field], '');
+	let description = line.replace(/^\s*-\s*\[[^\]]*\]\s*/, '');
+	if (tags.length > 0) {
+		description = description.replace(new RegExp(tags.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'), '');
 	}
+	if (PRIORITY_EMOJIS.length > 0) {
+		description = description.replace(new RegExp(PRIORITY_EMOJIS.map((e) => e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'), '');
+	}
+	for (const field of ['due', 'scheduled', 'start', 'created', 'done', 'cancelled', 'id', 'dependsOn'] as const) {
+		const fieldRegex = new RegExp(regex[field].source, regex[field].flags.includes('g') ? regex[field].flags : `${regex[field].flags}g`);
+		description = description.replace(fieldRegex, '');
+	}
+	// Strip any remaining Dataview-style inline fields so custom metadata does not appear in the title.
+	description = description.replace(/\[[^[\]\n]+?::[^[\]\n]*?\]/g, '');
 	description = description.replace(/\s+/g, ' ').trim();
 
 	return {
@@ -361,6 +368,88 @@ export async function findTasksBlockingId(plugin: LifeUIPlugin, id: string, form
 	return refs;
 }
 
+/** Build a map of task ID -> IDs it depends on, using the current vault state. */
+async function buildDependencyGraph(plugin: LifeUIPlugin, format: TaskDateFormat): Promise<Map<string, string[]>> {
+	const graph = new Map<string, string[]>();
+	const idRegex = DATE_TOKEN_REGEX[format].id;
+	const dependsOnRegex = new RegExp(DATE_TOKEN_REGEX[format].dependsOn.source, `${DATE_TOKEN_REGEX[format].dependsOn.flags.replace('g', '')}g`);
+	for (const file of plugin.app.vault.getMarkdownFiles()) {
+		try {
+			const body = await plugin.app.vault.read(file);
+			const lines = body.split('\n');
+			for (const line of lines) {
+				if (!/^\s*-\s*\[[^\]]*\]/.test(line)) continue;
+				const idMatch = idRegex.exec(line);
+				const id = idMatch?.[1];
+				if (!id) continue;
+				const deps = [...line.matchAll(dependsOnRegex)].map((m) => m[1]).filter((dep): dep is string => !!dep);
+				graph.set(id, deps);
+			}
+		} catch {
+			// Ignore unreadable files.
+		}
+	}
+	return graph;
+}
+
+function isReachable(graph: Map<string, string[]>, fromIds: string[], toIds: string[]): boolean {
+	if (fromIds.length === 0 || toIds.length === 0) return false;
+	const targets = new Set(toIds);
+	for (const id of fromIds) {
+		if (targets.has(id)) return true;
+	}
+	const visited = new Set<string>();
+	const stack = [...fromIds];
+	while (stack.length > 0) {
+		const id = stack.pop()!;
+		if (targets.has(id)) return true;
+		if (visited.has(id)) continue;
+		visited.add(id);
+		const deps = graph.get(id);
+		if (deps) {
+			for (const dep of deps) {
+				if (targets.has(dep)) return true;
+				if (!visited.has(dep)) stack.push(dep);
+			}
+		}
+	}
+	return false;
+}
+
+/**
+ * Check whether adding blockedByRefs and blockingRefs to the current task would create a cycle.
+ *
+ * - A cycle exists if the current task's ID is reachable from any task it would depend on (blockedBy).
+ * - A cycle exists if any task that would depend on the current task (blocking) is already reachable
+ *   from the current task.
+ * - For a new task with no ID, a cycle exists if any blockedBy task can reach any blocking task.
+ */
+export async function wouldCreateDependencyCycle(
+	plugin: LifeUIPlugin,
+	currentTaskId: string | undefined,
+	blockedByRefs: TaskRef[],
+	blockingRefs: TaskRef[],
+	format: TaskDateFormat,
+): Promise<boolean> {
+	if (blockedByRefs.length === 0 && blockingRefs.length === 0) return false;
+
+	const graph = await buildDependencyGraph(plugin, format);
+	const blockedByIds = blockedByRefs
+		.map((ref) => parseTaskLine(ref.currentLine, format).id)
+		.filter((id): id is string => !!id);
+	const blockingIds = blockingRefs
+		.map((ref) => parseTaskLine(ref.currentLine, format).id)
+		.filter((id): id is string => !!id);
+
+	if (currentTaskId) {
+		if (isReachable(graph, blockedByIds, [currentTaskId])) return true;
+		if (isReachable(graph, [currentTaskId], blockingIds)) return true;
+	} else if (blockedByIds.length > 0 && blockingIds.length > 0) {
+		if (isReachable(graph, blockedByIds, blockingIds)) return true;
+	}
+	return false;
+}
+
 /** Add an ID to the dependsOn token of a task line. */
 export function addDependencyToTaskLine(line: string, id: string, format: TaskDateFormat): string {
 	const regex = DATE_TOKEN_REGEX[format].dependsOn;
@@ -396,6 +485,7 @@ export async function addDependencyToRef(plugin: LifeUIPlugin, ref: TaskRef, dep
 	const updated = addDependencyToTaskLine(line, dependsOnId, format);
 	if (updated === line) return;
 	lines[ref.lineNumber] = updated;
+	ref.currentLine = updated;
 	await plugin.app.vault.modify(ref.file, lines.join('\n'));
 }
 
@@ -409,6 +499,7 @@ export async function removeDependencyFromRef(plugin: LifeUIPlugin, ref: TaskRef
 	const updated = removeDependencyFromTaskLine(line, dependsOnId, format);
 	if (updated === line) return;
 	lines[ref.lineNumber] = updated;
+	ref.currentLine = updated;
 	await plugin.app.vault.modify(ref.file, lines.join('\n'));
 }
 
@@ -468,7 +559,8 @@ export function serializeTaskLine(data: Partial<TaskWizardData>, format: TaskDat
 
 	const dependsOn = (data.blockedBy ?? []).map((ref) => {
 		const id = parseTaskLine(ref.currentLine, format).id;
-		return id ?? ref.lineNumber.toString();
+		if (!id) throw new Error(`Dependency target ${ref.file.basename}:${ref.lineNumber} has no ID`);
+		return id;
 	}).filter(Boolean);
 	if (dependsOn.length > 0) {
 		parts.push(formatRefToken('dependsOn', dependsOn.join(', '), format));

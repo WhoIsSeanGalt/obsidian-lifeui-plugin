@@ -17,11 +17,13 @@ import {
 	serializeTaskLine,
 	STATUS_LANES,
 	symbolToLane,
+	wouldCreateDependencyCycle,
 	type LaneStatus,
 	type TaskDateFormat,
 	type TaskRef,
 	type TaskWizardData,
 } from './task-utils';
+import { renderDependencyPicker } from './dependency-picker';
 
 const PRIORITY_OPTIONS: Array<{ value: TaskWizardData['priority']; label: string }> = [
 	{ value: 'lowest', label: 'Lowest ⏬' },
@@ -137,113 +139,6 @@ function renderStatusPicker(container: HTMLElement, value: LaneStatus, onChange:
 		});
 }
 
-interface DependencyPickerOptions {
-	refs: TaskRef[];
-	onChange: (refs: TaskRef[]) => void;
-	plugin: LifeUIPlugin;
-	format: TaskDateFormat;
-}
-
-function renderDependencyPicker(container: HTMLElement, label: string, options: DependencyPickerOptions): void {
-	const wrapper = container.createDiv({ cls: 'lifeui-dependency-picker' });
-	wrapper.createEl('label', { cls: 'lifeui-wizard-step-label', text: label });
-
-	const input = wrapper.createEl('input');
-	input.type = 'text';
-	input.placeholder = 'Filter tasks';
-	input.className = 'lifeui-dependency-input';
-
-	const resultsEl = wrapper.createDiv({ cls: 'lifeui-dependency-results is-hidden' });
-	const allRefs: TaskRef[] = [];
-	const refKey = (ref: TaskRef) => `${ref.file.path}:${ref.lineNumber}`;
-
-	const cleanTaskTitle = (description: string): string => {
-		return description.replace(/^]\s*-\s*/, '').replace(/^-\s*/, '').trim();
-	};
-
-	const filterRefs = (query: string): TaskRef[] => {
-		if (!query) return allRefs;
-		return allRefs.filter((ref) => {
-			const parsed = parseTaskLine(ref.currentLine, options.format);
-			const text = cleanTaskTitle(parsed.description || '').toLowerCase();
-			return text.includes(query);
-		});
-	};
-
-	const renderSelected = () => {
-		for (const existing of Array.from(wrapper.querySelectorAll('.lifeui-dependency-selected'))) existing.remove();
-		if (options.refs.length === 0) return;
-		const selectedEl = wrapper.createDiv({ cls: 'lifeui-dependency-selected' });
-		for (const ref of options.refs) {
-			const parsed = parseTaskLine(ref.currentLine, options.format);
-			const row = selectedEl.createDiv({ cls: 'lifeui-dependency-selected-row' });
-			row.createSpan({ cls: 'lifeui-dependency-selected-desc', text: cleanTaskTitle(parsed.description || '') || '(empty)' });
-			row.createSpan({ cls: 'lifeui-dependency-selected-file', text: `\u00b7 ${ref.file.basename}` });
-			const remove = row.createSpan({ cls: 'lifeui-dependency-selected-remove' });
-			remove.textContent = '\u00d7';
-			remove.addEventListener('click', () => {
-				options.onChange(options.refs.filter((r) => r !== ref));
-				renderSelected();
-				renderResults(allRefs);
-			});
-		}
-	};
-
-	const renderResults = (refs: TaskRef[]) => {
-		resultsEl.empty();
-		const selectedKeys = new Set(options.refs.map(refKey));
-		for (const ref of refs) {
-			if (selectedKeys.has(refKey(ref))) continue;
-			const parsed = parseTaskLine(ref.currentLine, options.format);
-			const row = resultsEl.createDiv({ cls: 'lifeui-dependency-result' });
-			row.createSpan({ cls: 'lifeui-dependency-result-desc', text: cleanTaskTitle(parsed.description || '') || '(empty)' });
-			row.createSpan({ cls: 'lifeui-dependency-result-file', text: `\u00b7 ${ref.file.basename}` });
-			row.addEventListener('mousedown', (e) => {
-				e.preventDefault();
-			});
-			row.addEventListener('click', () => {
-				if (!options.refs.some((r) => r.file.path === ref.file.path && r.lineNumber === ref.lineNumber)) {
-					options.onChange([...options.refs, ref]);
-				}
-				input.value = '';
-				renderSelected();
-				renderResults(allRefs);
-				input.blur();
-			});
-		}
-	};
-
-	input.addEventListener('focus', () => {
-		resultsEl.removeClass('is-hidden');
-		renderResults(filterRefs(input.value.trim().toLowerCase()));
-	});
-	input.addEventListener('input', () => {
-		resultsEl.removeClass('is-hidden');
-		renderResults(filterRefs(input.value.trim().toLowerCase()));
-	});
-	input.addEventListener('blur', () => {
-		setTimeout(() => {
-			resultsEl.addClass('is-hidden');
-		}, 150);
-	});
-
-	void (async () => {
-		const refs = await searchTaskRefs(options.plugin, '');
-		allRefs.push(
-			...refs.sort((a, b) => {
-				const aDesc = parseTaskLine(a.currentLine, options.format).description || '';
-				const bDesc = parseTaskLine(b.currentLine, options.format).description || '';
-				return aDesc.localeCompare(bDesc);
-			}),
-		);
-		if (document.activeElement === input) {
-			renderResults(filterRefs(input.value.trim().toLowerCase()));
-		}
-	})();
-
-	renderSelected();
-}
-
 function createInitialData(targetFile: TFile, laneSymbol: string): TaskWizardData {
 	return {
 		targetFile,
@@ -288,7 +183,9 @@ async function ensureTaskId(plugin: LifeUIPlugin, ref: TaskRef, format: TaskDate
 	const line = lines[ref.lineNumber]!;
 	if (!/^\s*-\s*\[[^\]]*\]/.test(line)) throw new Error('Referenced task line has changed');
 
-	lines[ref.lineNumber] = `${line} ${formatRefToken('id', id, format)}`;
+	const updatedLine = `${line} ${formatRefToken('id', id, format)}`;
+	lines[ref.lineNumber] = updatedLine;
+	ref.currentLine = updatedLine;
 	await plugin.app.vault.modify(ref.file, lines.join('\n'));
 	return id;
 }
@@ -459,13 +356,13 @@ export async function openNewTaskWizard(plugin: LifeUIPlugin, hostFile: TFile, c
 			hasInput: (data) => data.blockedBy.length > 0 || data.blocking.length > 0,
 			render: (container, data, updateData) => {
 				renderDependencyPicker(container, 'Before this', {
-					refs: data.blockedBy,
+					getRefs: () => data.blockedBy,
 					onChange: (refs) => updateData({ blockedBy: refs }),
 					plugin,
 					format,
 				});
 				renderDependencyPicker(container, 'After this', {
-					refs: data.blocking,
+					getRefs: () => data.blocking,
 					onChange: (refs) => updateData({ blocking: refs }),
 					plugin,
 					format,
@@ -491,18 +388,25 @@ export async function openNewTaskWizard(plugin: LifeUIPlugin, hostFile: TFile, c
 		const target = data.targetFile;
 		const existingIds = await getAllTaskIds(plugin, format);
 
+		if (data.blockedBy.length > 0 || data.blocking.length > 0) {
+			data.id = generateTaskId(existingIds);
+			existingIds.add(data.id);
+		}
+
 		for (const ref of data.blockedBy) {
 			await ensureTaskId(plugin, ref, format, existingIds);
 		}
+		for (const ref of data.blocking) {
+			await ensureTaskId(plugin, ref, format, existingIds);
+		}
 
-		if (data.blocking.length > 0) {
-			const newTaskId = generateTaskId(existingIds);
-			existingIds.add(newTaskId);
-			data.id = newTaskId;
-			for (const ref of data.blocking) {
-				await ensureTaskId(plugin, ref, format, existingIds);
-				await addDependencyToRef(plugin, ref, newTaskId, format);
-			}
+		if (await wouldCreateDependencyCycle(plugin, data.id, data.blockedBy, data.blocking, format)) {
+			new Notice('Circular dependency detected.');
+			return;
+		}
+
+		for (const ref of data.blocking) {
+			await addDependencyToRef(plugin, ref, data.id!, format);
 		}
 
 		const line = serializeTaskLine(data, format);

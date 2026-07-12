@@ -2,6 +2,7 @@ import { App, Modal, Notice, Setting, TFile } from 'obsidian';
 import * as chrono from 'chrono-node';
 import type LifeUIPlugin from '../main';
 import { renderEffortPicker, renderEstimatePicker, TagChipInput } from './tag-input';
+import { renderDependencyPicker } from './dependency-picker';
 import {
 	addDependencyToRef,
 	findTaskRefById,
@@ -19,6 +20,7 @@ import {
 	serializeTaskLine,
 	STATUS_LANES,
 	symbolToLane,
+	wouldCreateDependencyCycle,
 	type LaneStatus,
 	type TaskDateFormat,
 	type TaskRef,
@@ -154,146 +156,6 @@ function renderStatusPicker(container: HTMLElement, value: LaneStatus, onChange:
 	
 	// Add spacing after Status dropdown
 	container.createDiv({ cls: 'lifeui-status-spacing' });
-}
-
-interface DependencyPickerOptions {
-	refs: TaskRef[];
-	onChange: (refs: TaskRef[]) => void;
-	plugin: LifeUIPlugin;
-	format: TaskDateFormat;
-}
-
-function renderDependencyPicker(container: HTMLElement, label: string, options: DependencyPickerOptions): void {
-	const wrapper = container.createDiv({ cls: 'lifeui-dependency-picker' });
-	wrapper.createEl('label', { cls: 'lifeui-wizard-step-label', text: label });
-
-	const input = wrapper.createEl('input');
-	input.type = 'text';
-	input.placeholder = 'Filter tasks';
-	input.className = 'lifeui-dependency-input';
-
-	const resultsEl = wrapper.createDiv({ cls: 'lifeui-dependency-results is-hidden' });
-	const allRefs: TaskRef[] = [];
-	const refKey = (ref: TaskRef) => `${ref.file.path}:${ref.lineNumber}`;
-
-	const cleanTaskTitle = (description: string): string => {
-		return description.replace(/^]\s*-\s*/, '').replace(/^-\s*/, '').trim();
-	};
-
-	const filterRefs = (query: string): TaskRef[] => {
-		if (!query) return allRefs;
-		return allRefs.filter((ref) => {
-			const parsed = parseTaskLine(ref.currentLine, options.format);
-			const text = cleanTaskTitle(parsed.description || '').toLowerCase();
-			return text.includes(query);
-		});
-	};
-
-	const renderSelected = () => {
-		for (const existing of Array.from(wrapper.querySelectorAll('.lifeui-dependency-selected'))) existing.remove();
-		
-		// Update input field to show selected items
-		if (options.refs.length === 0) {
-			input.value = '';
-			input.placeholder = 'Filter tasks';
-		} else {
-			const summaries = options.refs.map(ref => {
-				const parsed = parseTaskLine(ref.currentLine, options.format);
-				return cleanTaskTitle(parsed.description || '') || '(empty)';
-			});
-			input.value = summaries.join(', ');
-			input.placeholder = `${options.refs.length} task${options.refs.length === 1 ? '' : 's'} selected`;
-		}
-		
-		if (options.refs.length === 0) return;
-		const selectedEl = wrapper.createDiv({ cls: 'lifeui-dependency-selected' });
-		for (const ref of options.refs) {
-			const parsed = parseTaskLine(ref.currentLine, options.format);
-			const row = selectedEl.createDiv({ cls: 'lifeui-dependency-selected-row' });
-			row.createSpan({ cls: 'lifeui-dependency-selected-desc', text: cleanTaskTitle(parsed.description || '') || '(empty)' });
-			row.createSpan({ cls: 'lifeui-dependency-selected-file', text: `\u00b7 ${ref.file.basename}` });
-			const remove = row.createSpan({ cls: 'lifeui-dependency-selected-remove' });
-			remove.textContent = '\u00d7';
-			remove.addEventListener('click', () => {
-				options.onChange(options.refs.filter((r) => r !== ref));
-				renderSelected();
-				renderResults(allRefs);
-			});
-		}
-	};
-
-	const renderResults = (refs: TaskRef[]) => {
-		resultsEl.empty();
-		const selectedKeys = new Set(options.refs.map(refKey));
-		for (const ref of refs) {
-			if (selectedKeys.has(refKey(ref))) continue;
-			const parsed = parseTaskLine(ref.currentLine, options.format);
-			const row = resultsEl.createDiv({ cls: 'lifeui-dependency-result' });
-			row.createSpan({ cls: 'lifeui-dependency-result-desc', text: cleanTaskTitle(parsed.description || '') || '(empty)' });
-			row.createSpan({ cls: 'lifeui-dependency-result-file', text: `\u00b7 ${ref.file.basename}` });
-			row.addEventListener('mousedown', (e) => {
-				e.preventDefault();
-			});
-		row.addEventListener('click', () => {
-			if (!options.refs.some((r) => r.file.path === ref.file.path && r.lineNumber === ref.lineNumber)) {
-				options.onChange([...options.refs, ref]);
-			}
-			renderSelected();
-			renderResults(allRefs);
-			input.blur();
-		});
-		}
-	};
-
-	input.addEventListener('focus', () => {
-		// Don't clear input when focusing - let the user see the selections
-		resultsEl.removeClass('is-hidden');
-		renderResults(filterRefs(input.value.trim().toLowerCase()));
-	});
-	input.addEventListener('input', () => {
-		resultsEl.removeClass('is-hidden');
-		renderResults(filterRefs(input.value.trim().toLowerCase()));
-	});
-	input.addEventListener('blur', () => {
-		setTimeout(() => {
-			resultsEl.addClass('is-hidden');
-			// Ensure the input value reflects current selections
-			if (options.refs.length > 0) {
-				const summaries = options.refs.map(ref => {
-					const parsed = parseTaskLine(ref.currentLine, options.format);
-					return cleanTaskTitle(parsed.description || '') || '(empty)';
-				});
-				input.value = summaries.join(', ');
-			}
-		}, 150);
-	});
-
-	void (async () => {
-		const refs = await searchTaskRefs(options.plugin, '');
-		allRefs.push(
-			...refs.sort((a, b) => {
-				const aDesc = parseTaskLine(a.currentLine, options.format).description || '';
-				const bDesc = parseTaskLine(b.currentLine, options.format).description || '';
-				return aDesc.localeCompare(bDesc);
-			}),
-		);
-		
-		// Initialize display after data is loaded
-		if (options.refs.length > 0) {
-			const summaries = options.refs.map(ref => {
-				const parsed = parseTaskLine(ref.currentLine, options.format);
-				return cleanTaskTitle(parsed.description || '') || '(empty)';
-			});
-			input.value = summaries.join(', ');
-			input.placeholder = `${options.refs.length} task${options.refs.length === 1 ? '' : 's'} selected`;
-		}
-		
-		renderSelected();
-		
-		if (document.activeElement === input) {
-			renderResults(filterRefs(input.value.trim().toLowerCase()));
-		}
-	})();
 }
 
 export async function openTaskEditModal(plugin: LifeUIPlugin, hostFile: TFile, lineNumber: number): Promise<void> {
@@ -457,14 +319,14 @@ class TaskEditModal extends Modal {
 		const depsContainer = contentEl.createDiv({ cls: 'lifeui-deps-section' });
 		depsContainer.createEl('label', { cls: 'lifeui-form-label', text: 'Before this' });
 		renderDependencyPicker(depsContainer, '', {
-			refs: this.data.blockedBy,
+			getRefs: () => this.data.blockedBy,
 			onChange: (refs) => this.updateData({ blockedBy: refs }),
 			plugin: this.plugin,
 			format: this.format,
 		});
 		depsContainer.createEl('label', { cls: 'lifeui-form-label', text: 'After this' });
 		renderDependencyPicker(depsContainer, '', {
-			refs: this.data.blocking,
+			getRefs: () => this.data.blocking,
 			onChange: (refs) => this.updateData({ blocking: refs }),
 			plugin: this.plugin,
 			format: this.format,
@@ -528,31 +390,45 @@ class TaskEditModal extends Modal {
 		const existingIds = await getAllTaskIds(this.plugin, this.format);
 		if (this.data.id) existingIds.add(this.data.id);
 
-		if (this.data.blocking.length > 0 && !this.data.id) {
+		if ((this.data.blockedBy.length > 0 || this.data.blocking.length > 0) && !this.data.id) {
 			this.data.id = generateTaskId(existingIds);
 			existingIds.add(this.data.id);
 		}
 
 		for (const ref of this.data.blockedBy) {
 			await this.ensureTaskId(ref, existingIds);
+			if (ref.file.path === this.data.targetFile.path) {
+				lines[ref.lineNumber] = ref.currentLine;
+			}
+		}
+		for (const ref of this.data.blocking) {
+			await this.ensureTaskId(ref, existingIds);
+			if (ref.file.path === this.data.targetFile.path) {
+				lines[ref.lineNumber] = ref.currentLine;
+			}
+		}
+
+		if (await wouldCreateDependencyCycle(this.plugin, this.data.id, this.data.blockedBy, this.data.blocking, this.format)) {
+			new Notice('Circular dependency detected.');
+			return;
 		}
 
 		const refKey = (ref: TaskRef) => `${ref.file.path}:${ref.lineNumber}`;
-		const currentKeys = new Set(this.data.blocking.map(refKey));
-		const originalKeys = new Set(this.originalBlocking.map(refKey));
-		const addedBlocking = this.data.blocking.filter((ref) => !originalKeys.has(refKey(ref)));
-		const removedBlocking = this.originalBlocking.filter((ref) => !currentKeys.has(refKey(ref)));
+		const currentBlockingKeys = new Set(this.data.blocking.map(refKey));
+		const originalBlockingKeys = new Set(this.originalBlocking.map(refKey));
+		const addedBlocking = this.data.blocking.filter((ref) => !originalBlockingKeys.has(refKey(ref)));
+		const removedBlocking = this.originalBlocking.filter((ref) => !currentBlockingKeys.has(refKey(ref)));
 
-		for (const ref of this.data.blocking) {
-			await this.ensureTaskId(ref, existingIds);
-		}
-
-		if (this.data.id) {
-			for (const ref of addedBlocking) {
-				await addDependencyToRef(this.plugin, ref, this.data.id, this.format);
+		for (const ref of addedBlocking) {
+			await addDependencyToRef(this.plugin, ref, this.data.id!, this.format);
+			if (ref.file.path === this.data.targetFile.path) {
+				lines[ref.lineNumber] = ref.currentLine;
 			}
-			for (const ref of removedBlocking) {
-				await removeDependencyFromRef(this.plugin, ref, this.data.id, this.format);
+		}
+		for (const ref of removedBlocking) {
+			await removeDependencyFromRef(this.plugin, ref, this.data.id!, this.format);
+			if (ref.file.path === this.data.targetFile.path) {
+				lines[ref.lineNumber] = ref.currentLine;
 			}
 		}
 
@@ -576,7 +452,9 @@ class TaskEditModal extends Modal {
 		const line = lines[ref.lineNumber]!;
 		if (!/^\s*-\s*\[[^\]]*\]/.test(line)) throw new Error('Referenced task line has changed');
 
-		lines[ref.lineNumber] = `${line} ${formatRefToken('id', id, this.format)}`;
+		const updatedLine = `${line} ${formatRefToken('id', id, this.format)}`;
+		lines[ref.lineNumber] = updatedLine;
+		ref.currentLine = updatedLine;
 		await this.plugin.app.vault.modify(ref.file, lines.join('\n'));
 		return id;
 	}

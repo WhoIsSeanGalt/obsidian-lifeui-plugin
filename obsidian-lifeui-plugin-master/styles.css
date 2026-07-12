@@ -1169,6 +1169,7 @@ body.is-mobile .lifeui-task-card-edit {
 	display: flex;
 	flex-direction: column;
 	gap: var(--size-4-1, 4px);
+	position: relative;
 }
 
 .lifeui-tag-chip-category,
@@ -1231,7 +1232,11 @@ body.is-mobile .lifeui-task-card-edit {
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-s, 4px);
 	background-color: var(--background-primary);
-	z-index: 1;
+	position: absolute;
+	top: 100%;
+	left: 0;
+	right: 0;
+	z-index: 10;
 }
 
 .lifeui-tag-chip-leaf-suggestion {
@@ -1467,6 +1472,7 @@ body.is-mobile .lifeui-task-card-edit {
 	flex-direction: column;
 	gap: var(--size-4-2, 8px);
 	margin-bottom: var(--size-4-2, 8px);
+	position: relative;
 }
 
 .lifeui-dependency-input,
@@ -1486,6 +1492,15 @@ body.is-mobile .lifeui-task-card-edit {
 	gap: var(--size-4-1, 4px);
 	max-height: 200px;
 	overflow-y: auto;
+	position: absolute;
+	top: 100%;
+	left: 0;
+	right: 0;
+	z-index: 10;
+	padding: var(--size-4-1, 4px);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s, 4px);
+	background-color: var(--background-primary);
 }
 
 .lifeui-dependency-result,
@@ -1526,6 +1541,20 @@ body.is-mobile .lifeui-task-card-edit {
 	margin-left: auto;
 	cursor: pointer;
 	font-weight: bold;
+}
+
+.lifeui-dependency-selected-row.lifeui-dependency-readonly {
+	cursor: pointer;
+}
+
+.lifeui-dependency-selected-row.lifeui-dependency-readonly:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+.lifeui-dependency-empty {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	padding: var(--size-4-1, 4px) 0;
 }
 
 /* ── Task wizard / edit modal shared chrome ──────────────────────────── */
