@@ -255,7 +255,7 @@ class TaskEditModal extends Modal {
 
 		// Description section
 		const descContainer = contentEl.createDiv({ cls: 'lifeui-form-section' });
-		descContainer.createEl('label', { cls: 'lifeui-form-label', text: 'Description' });
+		descContainer.createEl('label', { cls: 'lifeui-form-label', text: 'Description*' });
 		const descTextarea = descContainer.createEl('textarea');
 		descTextarea.value = this.data.description;
 		descTextarea.rows = 3;

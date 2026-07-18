@@ -7,6 +7,7 @@ export interface WizardStep<T extends object> {
 	render: (container: HTMLElement, data: T, updateData: (patch: Partial<T>) => void, wizard: WizardModal<T>) => void;
 	validate?: (data: T) => string | null;
 	hasInput?: (data: T) => boolean;
+	errorTarget?: string;
 }
 
 export class WizardModal<T extends object> extends Modal {
@@ -24,6 +25,7 @@ export class WizardModal<T extends object> extends Modal {
 	private nextBtn!: HTMLButtonElement;
 	private createBtn!: HTMLButtonElement;
 	private progressEl!: HTMLElement;
+	private footerEl!: HTMLElement;
 	private readonly modalClass?: string;
 
 	constructor(app: App, plugin: LifeUIPlugin, title: string, steps: WizardStep<T>[], initialData: T, onSubmit: (data: T) => Promise<void>, modalClass?: string) {
@@ -44,13 +46,13 @@ export class WizardModal<T extends object> extends Modal {
 		this.titleEl.textContent = this.buildTitle();
 		this.stepContainer = this.contentEl.createDiv({ cls: 'lifeui-wizard-step' });
 		this.errorEl = this.contentEl.createDiv({ cls: 'lifeui-wizard-error' });
-		const footer = this.contentEl.createDiv({ cls: 'lifeui-wizard-footer' });
-		const footerLeft = footer.createDiv({ cls: 'lifeui-wizard-footer-left' });
+		this.footerEl = this.contentEl.createDiv({ cls: 'lifeui-wizard-footer' });
+		const footerLeft = this.footerEl.createDiv({ cls: 'lifeui-wizard-footer-left' });
 		this.backBtn = footerLeft.createEl('button', { text: 'Back', cls: 'mod-cta' });
 		this.nextBtn = footerLeft.createEl('button', { text: 'Next', cls: 'mod-cta' });
-		const footerCenter = footer.createDiv({ cls: 'lifeui-wizard-footer-center' });
+		const footerCenter = this.footerEl.createDiv({ cls: 'lifeui-wizard-footer-center' });
 		this.progressEl = footerCenter.createSpan({ cls: 'lifeui-wizard-progress' });
-		const footerRight = footer.createDiv({ cls: 'lifeui-wizard-footer-right' });
+		const footerRight = this.footerEl.createDiv({ cls: 'lifeui-wizard-footer-right' });
 		this.createBtn = footerRight.createEl('button', { text: this.wizardTitle, cls: 'mod-cta lifeui-wizard-create' });
 		this.backBtn.addEventListener('click', () => this.goBack());
 		this.nextBtn.addEventListener('click', () => this.goNext());
@@ -197,6 +199,15 @@ export class WizardModal<T extends object> extends Modal {
 	}
 
 	setError(message: string): void {
+		const step = this.steps[this.currentIndex]!;
+		const target = step.errorTarget
+			? this.stepContainer.querySelector<HTMLElement>(step.errorTarget)
+			: null;
+		if (target) {
+			target.appendChild(this.errorEl);
+		} else {
+			this.contentEl.insertBefore(this.errorEl, this.footerEl);
+		}
 		this.errorEl.textContent = message;
 		this.errorEl.addClass('lifeui-wizard-error-visible');
 	}

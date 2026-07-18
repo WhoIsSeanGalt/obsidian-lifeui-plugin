@@ -787,6 +787,17 @@ body.is-mobile .lifeui-board-card {
 	cursor: default;
 }
 
+@keyframes lifeui-task-new-flash {
+	0%   { background-color: var(--color-accent); }
+	30%  { background-color: color-mix(in srgb, var(--color-accent) 40%, transparent); }
+	100% { background-color: transparent; }
+}
+
+.lifeui-task-new {
+	animation: lifeui-task-new-flash 2.4s ease-out forwards;
+	border-radius: var(--radius-s);
+}
+
 .lifeui-task-card-header {
 	display: flex;
 	align-items: center;
@@ -1273,7 +1284,7 @@ input.task-list-item-checkbox.lifeui-lp-discarded:checked::after {
 	display: none;
 	font-size: var(--font-ui-small);
 	color: var(--color-accent);
-	padding-left: var(--size-4-4, 16px);
+	padding-left: calc(var(--size-4-4, 16px) + 72px + var(--size-4-3, 12px) + var(--size-4-2, 8px));
 	margin-top: calc(-1 * var(--size-4-1, 4px));
 	margin-bottom: var(--size-4-2, 8px);
 }
@@ -1603,6 +1614,10 @@ input.task-list-item-checkbox.lifeui-lp-discarded:checked::after {
 	margin-left: 95px;
 	text-align: left;
 	margin-top: var(--size-4-1, 4px);
+}
+
+.lifeui-task-wizard-modal .lifeui-nlp-date-helper {
+	margin-left: var(--size-4-2, 8px);
 }
 
 

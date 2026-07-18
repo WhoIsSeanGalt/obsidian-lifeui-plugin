@@ -39,7 +39,7 @@ interface TimespanState {
  * Uses the standard ISO 8601 algorithm.
  */
 function isoWeekNumber(date: Date): number {
-	const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+	const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 	const dayOfWeek = d.getUTCDay() === 0 ? 7 : d.getUTCDay(); // Mon=1 … Sun=7
 	d.setUTCDate(d.getUTCDate() + 4 - dayOfWeek);
 	const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
@@ -51,7 +51,7 @@ function isoWeekNumber(date: Date): number {
  * edge weeks that belong to the adjacent year's week count).
  */
 function isoWeekYear(date: Date): number {
-	const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+	const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 	const dayOfWeek = d.getUTCDay() === 0 ? 7 : d.getUTCDay();
 	d.setUTCDate(d.getUTCDate() + 4 - dayOfWeek);
 	return d.getUTCFullYear();
@@ -102,6 +102,19 @@ function fmtIsoWeek(weekYear: number, week: number): string {
 	return `${weekYear}-W${String(week).padStart(2, '0')}`;
 }
 
+function currentWeekSelection(date: Date): { year: number; month: number; week: number } {
+	const monday = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+	const dayOfWeek = monday.getUTCDay() === 0 ? 7 : monday.getUTCDay();
+	monday.setUTCDate(monday.getUTCDate() - (dayOfWeek - 1));
+	const year = monday.getUTCFullYear();
+	const month = monday.getUTCMonth();
+	const firstOfMonth = new Date(Date.UTC(year, month, 1));
+	const firstDayOfWeek = firstOfMonth.getUTCDay() === 0 ? 7 : firstOfMonth.getUTCDay();
+	const firstMondayDate = 1 + (firstDayOfWeek === 1 ? 0 : 8 - firstDayOfWeek);
+	const week = Math.floor((monday.getUTCDate() - firstMondayDate) / 7) + 1;
+	return { year, month, week };
+}
+
 /**
  * Derives the stored timespan string from state.  Returns '' when granularity
  * is 'none' or when the state does not yet represent a complete selection.
@@ -132,14 +145,15 @@ function deriveTimespanValue(state: TimespanState): string {
 function parseTimespanValue(value: string, now: Date): TimespanState {
 	const year = now.getFullYear();
 	const month = now.getMonth();
+	const quarter = Math.floor(month / 3) + 1;
 
 	if (!value) {
-		return { granularity: 'none', year, quarter: 1, month, week: 1 };
+		return { granularity: 'none', year, quarter, month, week: 1 };
 	}
 
 	// Yearly: YYYY
 	if (/^\d{4}$/.test(value)) {
-		return { granularity: 'yearly', year: parseInt(value, 10), quarter: 1, month, week: 1 };
+		return { granularity: 'yearly', year: parseInt(value, 10), quarter, month, week: 1 };
 	}
 
 	// Quarterly: YYYY-Q#
@@ -151,7 +165,7 @@ function parseTimespanValue(value: string, now: Date): TimespanState {
 	// Monthly: YYYY-MM
 	const mMatch = value.match(/^(\d{4})-(\d{2})$/);
 	if (mMatch) {
-		return { granularity: 'monthly', year: parseInt(mMatch[1]!, 10), quarter: 1, month: parseInt(mMatch[2]!, 10) - 1, week: 1 };
+		return { granularity: 'monthly', year: parseInt(mMatch[1]!, 10), quarter, month: parseInt(mMatch[2]!, 10) - 1, week: 1 };
 	}
 
 	// Weekly: YYYY-W##
@@ -166,15 +180,15 @@ function parseTimespanValue(value: string, now: Date): TimespanState {
 				const resolvedWeek = isoWeekForMonthWeek(isoY, mi, wi);
 				const resolvedWeekYear = isoWeekYearForMonthWeek(isoY, mi, wi);
 				if (resolvedWeek === isoW && resolvedWeekYear === isoY) {
-					return { granularity: 'weekly', year: isoY, quarter: 1, month: mi, week: wi };
+					return { granularity: 'weekly', year: isoY, quarter, month: mi, week: wi };
 				}
 			}
 		}
 		// Fallback: use stored year but default month/week
-		return { granularity: 'weekly', year: isoY, quarter: 1, month, week: 1 };
+		return { granularity: 'weekly', year: isoY, quarter, month, week: 1 };
 	}
 
-	return { granularity: 'none', year, quarter: 1, month, week: 1 };
+	return { granularity: 'none', year, quarter, month, week: 1 };
 }
 
 /**
@@ -333,7 +347,9 @@ export function renderTimespanPicker(
 	granularitySelect.addEventListener('change', () => {
 		const newGranularity = granularitySelect.value as Granularity;
 		// Preserve year/month across granularity switches; reset week to 1
-		state = { ...state, granularity: newGranularity, week: 1 };
+		state = newGranularity === 'weekly'
+			? { ...state, granularity: newGranularity, ...currentWeekSelection(now) }
+			: { ...state, granularity: newGranularity, week: 1 };
 		if (newGranularity === 'quarterly' && state.quarter < 1) state = { ...state, quarter: 1 };
 		renderSubpickers();
 		emitChange();

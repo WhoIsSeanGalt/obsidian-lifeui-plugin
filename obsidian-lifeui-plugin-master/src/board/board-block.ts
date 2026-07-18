@@ -14,6 +14,7 @@ import { createAreaCommand } from '../commands/create-area';
 import { createObjectiveCommand } from '../commands/create-objective';
 import { createKeyResultCommand } from '../commands/create-key-result';
 import { createProjectCommand } from '../commands/create-project';
+import { createOrOpenGoals } from '../commands/create-goals';
 import {
 	STATUS_LANES,
 	type LaneStatus,
@@ -33,6 +34,15 @@ import { openNewTaskWizard } from '../tasks/task-wizard';
 import { openTaskEditModal } from '../tasks/task-edit-modal';
 import { formatEstimateLabel } from '../tasks/tag-input';
 
+/** filePath → 0-indexed line number of the task just appended by the wizard. Consumed on the next render. */
+const pendingNewTaskLine = new Map<string, number>();
+
+/** Called by the task wizard immediately before vault.modify so the next board render can flash the new card. */
+export function markPendingNewTask(filePath: string, lineNumber: number): void {
+	pendingNewTaskLine.set(filePath, lineNumber);
+	setTimeout(() => pendingNewTaskLine.delete(filePath), 10_000);
+}
+
 // PRD §2 Status lanes — all 6 always shown when board has cards
 
 export function createBoardProcessor(plugin: LifeUIPlugin, registry: NoteListenerRegistry) {
@@ -42,19 +52,31 @@ export function createBoardProcessor(plugin: LifeUIPlugin, registry: NoteListene
 		const render = () => renderBoard(plugin, el, filePath, registry);
 		render();
 
-		const child = new LifeUIBoardChild(plugin, el, filePath, registry.register(filePath, render));
+		// Debounced layout-change handler — avoids spurious re-renders when modals open/close.
+		let layoutTimer: ReturnType<typeof setTimeout> | null = null;
+		const onLayout = () => {
+			if (layoutTimer !== null) clearTimeout(layoutTimer);
+			layoutTimer = setTimeout(render, 50);
+		};
+
+		const child = new LifeUIBoardChild(plugin, el, filePath, registry.register(filePath, render), onLayout);
 		ctx.addChild(child);
 	};
 }
 
 class LifeUIBoardChild extends MarkdownRenderChild {
 	private readonly cleanup: () => void;
-	constructor(_plugin: Plugin, el: HTMLElement, _filePath: string, cleanup: () => void) {
+	private readonly plugin: LifeUIPlugin;
+	private readonly layoutRef: ReturnType<import('obsidian').App['workspace']['on']>;
+	constructor(plugin: Plugin, el: HTMLElement, _filePath: string, cleanup: () => void, onLayout: () => void) {
 		super(el);
+		this.plugin = plugin as LifeUIPlugin;
 		this.cleanup = cleanup;
+		this.layoutRef = this.plugin.app.workspace.on('layout-change', onLayout);
 	}
 	onunload(): void {
 		this.cleanup();
+		this.plugin.app.workspace.offref(this.layoutRef);
 	}
 }
 
@@ -66,7 +88,7 @@ function isEditMode(plugin: LifeUIPlugin, filePath: string): boolean {
 		const view = leaf.view;
 		if (!(view instanceof MarkdownView)) return;
 		if (view.file?.path !== filePath) return;
-		if (view.getState()['mode'] === 'source') result = true;
+		if (view.getMode() === 'source') result = true;
 	});
 	return result;
 }
@@ -137,8 +159,6 @@ function renderGoalsBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile
 		return [];
 	}
 
-	renderParentBreadcrumb(plugin, el, hostFile);
-
 	const board = el.createDiv({ cls: 'lifeui-board lifeui-board-goals' });
 	if (isEditMode) board.addClass('lifeui-read-only');
 	board.setAttribute('role', 'region');
@@ -154,7 +174,7 @@ function renderGoalsBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile
 	const warnings: string[] = [];
 	const duplicateNames = [...displayNameCounts.entries()].filter(([, c]) => c > 1).map(([n]) => n);
 	if (duplicateNames.length > 0) {
-		warnings.push(`lifeui-board: duplicate area column headers found (${duplicateNames.join(', ')}). Disambiguating with folder path.`);
+		warnings.push(`lifeui-board: duplicate Area column headers found (${duplicateNames.join(', ')}). Disambiguating with folder path.`);
 	}
 
 	// Map objectives by parent wikilink → area file path
@@ -184,7 +204,7 @@ function renderGoalsBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile
 
 	// Count ambiguous (unresolved) objectives for warning
 	if (orphanedObjectives.length > 0) {
-		warnings.push(`lifeui-board: ${orphanedObjectives.length} objective(s) have ambiguous parent links that could not be resolved in the expected folder.`);
+		warnings.push(`lifeui-board: ${orphanedObjectives.length} Objective(s) have ambiguous parent links that could not be resolved in the expected folder.`);
 	}
 
 	// Render warnings
@@ -260,7 +280,7 @@ function createGoalsColumn(
 	const header = col.createDiv({ cls: 'lifeui-board-lane-header' });
 	header.createSpan({ cls: 'lifeui-lane-label', text: label });
 	const badge = header.createSpan({ cls: 'lifeui-lane-badge', text: `${objectives.length}` });
-	badge.setAttribute('aria-label', `${objectives.length} objectives`);
+	badge.setAttribute('aria-label', `${objectives.length} Objectives`);
 
 	const cardList = col.createDiv({ cls: 'lifeui-board-card-list' });
 	cardList.dataset['areaPath'] = areaFile?.path ?? '';
@@ -397,6 +417,15 @@ function renderParentBreadcrumb(plugin: LifeUIPlugin, el: HTMLElement, hostFile:
 	const bar = el.createDiv({ cls: 'lifeui-breadcrumb' });
 	bar.createSpan({ cls: 'lifeui-breadcrumb-label', text: 'Navigation: ' });
 
+	const hostCache = plugin.app.metadataCache.getFileCache(hostFile);
+	if (fmStr(hostCache?.frontmatter?.['object']).toLowerCase() === 'area') {
+		const link = bar.createSpan({ cls: 'lifeui-breadcrumb-link', text: 'Goals' });
+		link.addEventListener('click', () => {
+			void createOrOpenGoals(plugin);
+		});
+		return;
+	}
+
 	if (ancestors.length > 0) {
 		// Render outermost → innermost (closest parent last)
 		ancestors.reverse();
@@ -468,7 +497,7 @@ class ParentSuggestModal extends FuzzySuggestModal<ParentCandidate> {
 	) {
 		super(app);
 		this.setTitle(`Select related ${label}`);
-		this.setPlaceholder(`Type to filter ${label.toLowerCase()} notes...`);
+		this.setPlaceholder(`Type to filter ${label} notes...`);
 	}
 
 	getItems(): ParentCandidate[] {
@@ -635,21 +664,11 @@ function renderProjectTaskBoard(
 
 	renderParentBreadcrumb(plugin, el, hostFile);
 
-	const cache = plugin.app.metadataCache.getFileCache(hostFile);
-	const listItems = cache?.listItems ?? [];
-	const taskItems = listItems.filter(item => item.task !== undefined);
-	const taskLines = new Set(taskItems.map(item => item.position.start.line));
-	if (taskItems.filter(item => isRootTaskItem(item, taskLines)).length === 0) {
-		renderTaskEmptyBoard(plugin, el, hostFile);
-		return [hostFile.path];
-	}
-
 	const view = el.createDiv({ cls: 'lifeui-status-view' });
-	if (isEditMode) view.addClass('lifeui-read-only');
 	view.setAttribute('role', 'region');
 	view.setAttribute('aria-label', 'Project task board');
 
-	void renderWithTasksData(plugin, view, hostFile, scrollToLane, isEditMode);
+	void renderWithTasksData(plugin, view, hostFile, scrollToLane);
 
 	return [hostFile.path];
 }
@@ -659,23 +678,29 @@ async function renderWithTasksData(
 	view: HTMLElement,
 	hostFile: TFile,
 	scrollToLane: string | undefined,
-	isEditMode: boolean,
 ): Promise<void> {
-	const loading = view.createDiv({ cls: 'lifeui-board-loading', text: 'Switch note to preview mode to render the task board.' });
+	const loading = view.createDiv({ cls: 'lifeui-board-loading' });
 	try {
 		const [tasksData, body] = await Promise.all([
 			readTasksPluginData(plugin),
 			plugin.app.vault.read(hostFile),
 		]);
 
+		loading.remove();
+
 		// If the board was re-rendered while we were awaiting, this view is detached — abort.
 		if (!view.isConnected) return;
-
-		loading.remove();
 		const format = getTaskDateFormat(plugin, tasksData);
 		const lines = body.split('\n');
 
-		const topTasks = buildTaskCards(plugin.app.metadataCache.getFileCache(hostFile)?.listItems ?? [], lines, format);
+		// Parse tasks directly from the file body so stale metadataCache never causes
+		// missing or wrong-line renders after an edit.
+		const topTasks = buildTaskCardsFromBody(lines, format);
+
+		if (topTasks.length === 0) {
+			renderTaskEmptyBoard(plugin, view, hostFile);
+			return;
+		}
 
 		const byLane = new Map<LaneStatus, TaskCard[]>();
 		for (const lane of STATUS_LANES) byLane.set(lane, []);
@@ -690,9 +715,19 @@ async function renderWithTasksData(
 
 		// Section 1 — Unprocessed shelf (full-width single lane, 2-column card grid)
 		const unprocessedShelf = view.createDiv({ cls: 'lifeui-shelf lifeui-shelf-unprocessed' });
+		// Build a set of all known task IDs for broken-dependency detection.
+		const knownIds = new Set<string>();
+		for (const task of topTasks) {
+			if (task.parsed.id) knownIds.add(task.parsed.id);
+			for (const sub of task.subtasks) {
+				if (sub.parsed.id) knownIds.add(sub.parsed.id);
+			}
+		}
+
 		const unprocessedCards = sortTaskCards(byLane.get('unprocessed') ?? []);
-		const unprocessedEl = createTaskLane(plugin, unprocessedShelf, 'unprocessed', unprocessedCards, hostFile, tasksData, format);
+		const unprocessedEl = createTaskLane(plugin, unprocessedShelf, 'unprocessed', unprocessedCards, hostFile, tasksData, format, knownIds);
 		unprocessedEl.addClass('lifeui-lane-multi-col');
+		setupTaskDrop(plugin, unprocessedEl, 'unprocessed', hostFile, tasksData);
 
 		// Section 2 — Pipeline board: three columns Prepared / Blocked / Activated
 		const pipeline = view.createDiv({ cls: 'lifeui-board lifeui-board-pipeline' });
@@ -700,14 +735,33 @@ async function renderWithTasksData(
 		pipeline.setAttribute('aria-label', 'Pipeline');
 		for (const lane of ['prepared', 'blocked', 'activated'] as LaneStatus[]) {
 			const cards = sortTaskCards(byLane.get(lane) ?? []);
-			createTaskLane(plugin, pipeline, lane, cards, hostFile, tasksData, format);
+			const laneEl = createTaskLane(plugin, pipeline, lane, cards, hostFile, tasksData, format, knownIds);
+			setupTaskDrop(plugin, laneEl, lane, hostFile, tasksData);
 		}
 
 		// Section 3 — two-column group: Completed / Discarded
 		const outcomeGroup = view.createDiv({ cls: 'lifeui-board lifeui-board-outcomes' });
 		for (const lane of ['completed', 'discarded'] as LaneStatus[]) {
 			const cards = sortTaskCards(byLane.get(lane) ?? []);
-			createTaskLane(plugin, outcomeGroup, lane, cards, hostFile, tasksData, format);
+			const laneEl = createTaskLane(plugin, outcomeGroup, lane, cards, hostFile, tasksData, format, knownIds);
+			setupTaskDrop(plugin, laneEl, lane, hostFile, tasksData);
+		}
+
+		const pendingLine = pendingNewTaskLine.get(hostFile.path);
+		if (pendingLine !== undefined) {
+			// Use a short delay so the DOM is fully painted before we search and flash.
+			setTimeout(() => {
+				if (!view.isConnected) return;
+				const cardEl = view.querySelector<HTMLElement>(`[data-line-number="${pendingLine}"]`);
+				if (cardEl) {
+					// Card is present — consume the entry, scroll it into view, then flash it.
+					pendingNewTaskLine.delete(hostFile.path);
+					cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+					cardEl.addClass('lifeui-task-new');
+					setTimeout(() => cardEl.removeClass('lifeui-task-new'), 2400);
+				}
+				// If not present, leave the entry so the next re-render picks it up.
+			}, 100);
 		}
 
 		if (scrollToLane) {
@@ -718,68 +772,67 @@ async function renderWithTasksData(
 		}
 	} catch (e) {
 		loading.remove();
+		if (!view.isConnected) return;
 		const errorEl = view.createDiv({ cls: 'lifeui-board-error' });
 		errorEl.textContent = `Could not render task board: ${String(e)}`;
 	}
 }
 
-function isRootTaskItem(
-	item: { task?: string; position: { start: { line: number } }; parent: number },
-	taskLines: Set<number>,
-): boolean {
-	return !taskLines.has(item.parent) || item.parent === item.position.start.line;
-}
+const TASK_LINE_RE = /^(\s*)- \[([^\]]*)\](.*)$/;
 
-function buildTaskCards(
-	listItems: readonly { task?: string; position: { start: { line: number } }; parent: number }[],
+/**
+ * Parse TaskCards purely from raw body lines — no metadataCache dependency.
+ * This is used by renderWithTasksData so stale cache state never causes missed renders.
+ */
+function buildTaskCardsFromBody(
 	lines: string[],
 	format: import('../tasks/task-utils').TaskDateFormat,
 ): TaskCard[] {
-	const itemByLine = new Map<number, (typeof listItems)[number]>();
-	for (const item of listItems) {
-		if (item.task !== undefined) {
-			itemByLine.set(item.position.start.line, item);
-		}
+	type RawItem = { lineNumber: number; indent: number; symbol: string };
+	const items: RawItem[] = [];
+	for (let i = 0; i < lines.length; i++) {
+		const m = TASK_LINE_RE.exec(lines[i]!);
+		if (!m) continue;
+		items.push({ lineNumber: i, indent: m[1]!.length, symbol: m[2]! });
 	}
 
-	const taskLines = new Set(
-		listItems.filter(item => item.task !== undefined).map(item => item.position.start.line),
-	);
-
 	const topLevel: TaskCard[] = [];
-	for (const item of listItems) {
-		if (item.task === undefined) continue;
-		if (!isRootTaskItem(item, taskLines)) continue; // only top-level tasks become cards
+	for (let i = 0; i < items.length; i++) {
+		const item = items[i]!;
+		// Find parent: nearest preceding item with strictly less indent
+		let parentIndent = -1;
+		for (let j = i - 1; j >= 0; j--) {
+			if (items[j]!.indent < item.indent) { parentIndent = items[j]!.indent; break; }
+		}
+		if (parentIndent >= 0) continue; // is a subtask — skip, collected below
 
-		const lineNumber = item.position.start.line;
-		const line = lines[lineNumber] ?? '';
-		const parsed = parseTaskLine(line, format);
+		const line = lines[item.lineNumber]!;
 		const subtasks: TaskCard[] = [];
-		for (const [subLine, subItem] of itemByLine) {
-			if (subItem.parent === lineNumber) {
-				const subLineText = lines[subLine] ?? '';
+		for (let j = i + 1; j < items.length; j++) {
+			const sub = items[j]!;
+			if (sub.indent <= item.indent) break; // back to same/higher level
+			if (sub.indent > item.indent) {
+				const subLine = lines[sub.lineNumber]!;
 				subtasks.push({
-					lineNumber: subLine,
-					line: subLineText,
-					symbol: subItem.task ?? ' ',
+					lineNumber: sub.lineNumber,
+					line: subLine,
+					symbol: sub.symbol,
 					lane: 'unprocessed',
-					parsed: parseTaskLine(subLineText, format),
+					parsed: parseTaskLine(subLine, format),
 					subtasks: [],
 				});
 			}
 		}
-		subtasks.sort((a, b) => a.lineNumber - b.lineNumber);
 
 		topLevel.push({
-			lineNumber,
+			lineNumber: item.lineNumber,
 			line,
-			symbol: item.task,
+			symbol: item.symbol,
 			lane: 'unprocessed',
-			parsed,
+			parsed: parseTaskLine(line, format),
 			subtasks,
 		});
 	}
-
 	return topLevel;
 }
 
@@ -804,6 +857,7 @@ function createTaskLane(
 	hostFile: TFile,
 	tasksData: TasksPluginData | null,
 	format: import('../tasks/task-utils').TaskDateFormat,
+	knownIds?: Set<string>,
 ): HTMLElement {
 	const laneEl = board.createDiv({ cls: `lifeui-board-lane lifeui-lane-${lane}` });
 	laneEl.setAttribute('role', 'list');
@@ -828,7 +882,7 @@ function createTaskLane(
 		placeholder.textContent = 'Drag cards here';
 	} else {
 		for (const card of cards) {
-			const cardEl = buildTaskCard(plugin, card, hostFile, tasksData, format);
+			const cardEl = buildTaskCard(plugin, card, hostFile, tasksData, format, knownIds);
 			cardList.appendChild(cardEl);
 		}
 	}
@@ -842,6 +896,7 @@ function buildTaskCard(
 	hostFile: TFile,
 	tasksData: TasksPluginData | null,
 	format: import('../tasks/task-utils').TaskDateFormat,
+	knownIds?: Set<string>,
 ): HTMLElement {
 	const cardEl = document.createElement('div');
 	cardEl.className = 'lifeui-board-card lifeui-task-card';
@@ -869,7 +924,7 @@ function buildTaskCard(
 		text: card.parsed.description || '(empty task)',
 	});
 
-	const issues = getTaskIssues(card, format);
+	const issues = getTaskIssues(card, format, knownIds);
 	if (issues.length > 0) {
 		const warning = header.createDiv({ cls: 'lifeui-task-card-warning' });
 		warning.title = issues.join(' · ');
@@ -1033,7 +1088,7 @@ function laneToStatusType(lane: LaneStatus): string {
 	}
 }
 
-function getTaskIssues(card: TaskCard, format: import('../tasks/task-utils').TaskDateFormat): string[] {
+function getTaskIssues(card: TaskCard, format: import('../tasks/task-utils').TaskDateFormat, knownIds?: Set<string>): string[] {
 	const issues: string[] = [];
 	if (!isProcessed(card.line, format)) {
 		const missing: string[] = [];
@@ -1043,7 +1098,10 @@ function getTaskIssues(card: TaskCard, format: import('../tasks/task-utils').Tas
 		if (!/#[234]_/.test(card.line)) missing.push('context');
 		if (missing.length > 0) issues.push(`Missing: ${missing.join(', ')}`);
 	}
-	// Dependency resolution check intentionally deferred to dependency phase.
+	if (knownIds && card.parsed.dependsOn.length > 0) {
+		const broken = card.parsed.dependsOn.filter((id) => !knownIds.has(id));
+		if (broken.length > 0) issues.push('Broken dependency');
+	}
 	return issues;
 }
 
@@ -1126,11 +1184,15 @@ function applyDateWriteRules(
 		updated = removeDateToken(updated, 'cancelled', format);
 	}
 
-	return updated.replace(/\s+/g, ' ').trim();
+	// Normalise internal whitespace but preserve the leading indent so indented
+	// subtasks are not promoted to top-level tasks when written back.
+	const leadingWhitespace = updated.match(/^(\s*)/)?.[1] ?? '';
+	return leadingWhitespace + updated.trimStart().replace(/\s+/g, ' ').trimEnd();
 }
 
 function removeDateToken(line: string, field: 'done' | 'cancelled' | 'start', format: import('../tasks/task-utils').TaskDateFormat): string {
-	return line.replace(DATE_TOKEN_REGEX[format][field], '').trim();
+	const indent = line.match(/^(\s*)/)?.[1] ?? '';
+	return indent + line.replace(DATE_TOKEN_REGEX[format][field], '').trimStart().trimEnd();
 }
 
 function renderTaskEmptyBoard(plugin: LifeUIPlugin, el: HTMLElement, hostFile: TFile): void {
@@ -1278,6 +1340,90 @@ function setupStatusDrop(plugin: Plugin, laneEl: HTMLElement, _lane: LaneStatus,
 				});
 			} catch (e) {
 				renderError(laneEl, `lifeui-board: could not save change — ${String(e)}. Card has been returned to its original position.`);
+				evt.from.insertBefore(cardEl, evt.from.children[evt.oldIndex ?? 0] ?? null);
+			}
+		},
+	});
+}
+
+function setupTaskDrop(plugin: LifeUIPlugin, laneEl: HTMLElement, _lane: LaneStatus, hostFile: TFile, tasksData: TasksPluginData | null): void {
+	const cardList = laneEl.querySelector('.lifeui-board-card-list') as HTMLElement;
+	if (!cardList) return;
+
+	const scrollContainer = laneEl.closest<HTMLElement>('.lifeui-board-pipeline, .lifeui-board-outcomes') ?? undefined;
+	const isMobile = document.body.classList.contains('is-mobile');
+
+	let edgeScrollRaf = 0;
+
+	function startEdgeScroll(clientX: number): void {
+		if (!scrollContainer) return;
+		const rect = scrollContainer.getBoundingClientRect();
+		const zone = 60;
+		const speed = 10;
+		let delta = 0;
+		if (clientX < rect.left + zone) {
+			delta = -speed * (1 - (clientX - rect.left) / zone);
+		} else if (clientX > rect.right - zone) {
+			delta = speed * (1 - (rect.right - clientX) / zone);
+		}
+		if (delta !== 0) scrollContainer.scrollLeft += delta;
+		edgeScrollRaf = requestAnimationFrame(() => startEdgeScroll(clientX));
+	}
+
+	function stopEdgeScroll(): void {
+		cancelAnimationFrame(edgeScrollRaf);
+		edgeScrollRaf = 0;
+	}
+
+	let lastClientX = 0;
+	const onPointerMove = (e: PointerEvent) => {
+		lastClientX = e.clientX;
+		stopEdgeScroll();
+		startEdgeScroll(lastClientX);
+	};
+
+	Sortable.create(cardList, {
+		group: 'task-board',
+		animation: 200,
+		handle: '.lifeui-drag-handle',
+		ghostClass: 'lifeui-sortable-ghost',
+		dragClass: 'lifeui-sortable-drag',
+		forceFallback: isMobile,
+		onStart: () => {
+			if (scrollContainer) scrollContainer.setCssProps({ 'scroll-snap-type': 'none' });
+			document.addEventListener('pointermove', onPointerMove);
+		},
+		onEnd: async (evt) => {
+			stopEdgeScroll();
+			document.removeEventListener('pointermove', onPointerMove);
+			if (scrollContainer) scrollContainer.setCssProps({ 'scroll-snap-type': '' });
+			if (evt.from === evt.to) return;
+
+			const cardEl: HTMLElement = evt.item;
+			const lineNumberStr = cardEl.dataset['lineNumber'] ?? '';
+			const lineNumber = parseInt(lineNumberStr, 10);
+			if (isNaN(lineNumber)) return;
+
+			const destLaneStr = evt.to.closest<HTMLElement>('[data-lane]')?.dataset['lane'] ?? '';
+			if (!STATUS_LANES.includes(destLaneStr as LaneStatus)) return;
+			const destLane = destLaneStr as LaneStatus;
+
+			// Store the current symbol from the card's checkbox element for the stale-line guard.
+			const checkboxEl = cardEl.querySelector<HTMLElement>('.lifeui-task-checkbox');
+			const currentSymbol = checkboxEl?.dataset['taskSymbol'] ?? '';
+
+			// Store target lane so re-render scrolls to it.
+			let boardRoot = laneEl.parentElement;
+			while (boardRoot && !boardRoot.classList.contains('lifeui-status-view')) {
+				boardRoot = boardRoot.parentElement;
+			}
+			if (boardRoot?.parentElement) boardRoot.parentElement.dataset['scrollToLane'] = destLane;
+
+			try {
+				const newSymbol = laneToSymbol(destLane, plugin, tasksData);
+				await writeTaskLane(plugin, hostFile, lineNumber, currentSymbol, newSymbol, destLane, tasksData);
+			} catch (e) {
+				new Notice(`Could not move task: ${String(e)}`);
 				evt.from.insertBefore(cardEl, evt.from.children[evt.oldIndex ?? 0] ?? null);
 			}
 		},

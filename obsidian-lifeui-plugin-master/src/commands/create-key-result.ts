@@ -16,6 +16,8 @@ import {
 	openNote,
 } from './note-creation';
 
+const REQUIRED_DESCRIPTION = '(Required)';
+
 interface KeyResultData {
 	name: string;
 	tracking: string;
@@ -52,7 +54,7 @@ export function createKeyResultCommand(plugin: LifeUIPlugin, initialObjective?: 
 			render: (container, data, updateData) => {
 				new Setting(container)
 					.setName('Name*')
-				.setDesc('Required')
+				.setDesc(REQUIRED_DESCRIPTION)
 				.addText((text) => {
 						text.setValue(data.name).onChange((value) => updateData({ name: value }));
 						text.inputEl.focus();
@@ -84,6 +86,7 @@ export function createKeyResultCommand(plugin: LifeUIPlugin, initialObjective?: 
 				wizard.focusNext();
 			},
 			validate: (data) => validateTracking(data),
+			errorTarget: '.lifeui-kr-target-setting .setting-item-info',
 		},
 		{
 			id: 'timetable',
@@ -200,7 +203,7 @@ function renderTrackingHelp(container: HTMLElement, tracking: string): void {
 	const existing = container.querySelectorAll('.lifeui-kr-help');
 	Array.from(existing).forEach((el) => el.remove());
 	const text = tracking === 'auto'
-		? 'Auto tracking calculates progress by rolling up completed tasks from linked projects and notes.'
+		? 'Auto tracking calculates progress by rolling up completed tasks from linked Project notes.'
 		: 'Manual tracking lets you set a target value and update progress yourself.';
 	container.createEl('p', { cls: 'lifeui-kr-help setting-item-description', text });
 }
@@ -223,7 +226,9 @@ function renderTrackingDetails(container: HTMLElement, data: KeyResultData, upda
 		});
 	let targetInput: HTMLInputElement | null = null;
 	new Setting(wrapper)
-		.setName('Target')
+		.setClass('lifeui-kr-target-setting')
+		.setName('Target*')
+		.setDesc(REQUIRED_DESCRIPTION)
 				.addText((text) => {
 					text.setValue(data.target).onChange((value) => updateData({ target: value }));
 					targetInput = text.inputEl;

@@ -16,6 +16,9 @@ import {
 	openNote,
 } from './note-creation';
 
+const REQUIRED_DESCRIPTION = '(Required)';
+const OBJECTIVE_REASON_DESCRIPTION = 'Why does this Objective matter?';
+
 interface ObjectiveData {
 	name: string;
 	reason: string;
@@ -46,7 +49,7 @@ export function createObjectiveCommand(plugin: LifeUIPlugin, initialArea?: TFile
 			render: (container, data, updateData) => {
 				new Setting(container)
 					.setName('Name*')
-					.setDesc('Required')
+					.setDesc(REQUIRED_DESCRIPTION)
 					.addText((text) => {
 						text.setValue(data.name).onChange((value) => updateData({ name: value }));
 						text.inputEl.focus();
@@ -61,7 +64,7 @@ export function createObjectiveCommand(plugin: LifeUIPlugin, initialArea?: TFile
 			render: (container, data, updateData) => {
 				new Setting(container)
 					.setName('Reason')
-					.setDesc('Why this objective matters')
+					.setDesc(OBJECTIVE_REASON_DESCRIPTION)
 					.addText((text) => {
 						text.setValue(data.reason).onChange((value) => updateData({ reason: value }));
 						text.inputEl.focus();

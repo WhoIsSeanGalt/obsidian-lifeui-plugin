@@ -93,7 +93,7 @@ class GoalsRepairModal extends Modal {
 	override onOpen(): void {
 		this.contentEl.empty();
 		const message = this.contentEl.createEl('p');
-		message.textContent = `The goals file exists but is missing: ${this.missing.join(', ')}. Repair it now?`;
+		message.textContent = `The Goals file exists but is missing: ${this.missing.join(', ')}. Repair it now?`;
 		const footer = this.contentEl.createDiv({ cls: 'lifeui-wizard-footer' });
 		const repairBtn = footer.createEl('button', { text: 'Repair', cls: 'mod-cta' });
 		const openBtn = footer.createEl('button', { text: 'Open as-is' });

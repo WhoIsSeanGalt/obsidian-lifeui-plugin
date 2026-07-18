@@ -133,38 +133,38 @@ export class LifeUISettingTab extends PluginSettingTab {
 		// Folder Paths Group
 		const folderGroup = createSettingsGroup(containerEl, 'Folder Paths');
 
-		addPathField(folderGroup, 'Goals file', 'Path to the goals dashboard file',
+		addPathField(folderGroup, 'Goals file', 'Path to the Goals dashboard file',
 			PATH_DEFAULTS.goalsFile,
 			() => this.plugin.settings.goalsFile,
 			async (v) => { this.plugin.settings.goalsFile = v; await this.plugin.saveSettings(); },
 		);
 
-		addPathField(folderGroup, 'Areas folder', 'Folder for area notes',
+		addPathField(folderGroup, 'Areas folder', 'Folder for Area notes',
 			PATH_DEFAULTS.areasFolder,
 			() => this.plugin.settings.areasFolder,
 			async (v) => { this.plugin.settings.areasFolder = v; await this.plugin.saveSettings(); },
 		);
 
-		addPathField(folderGroup, 'Objectives folder', 'Folder for objective notes',
+		addPathField(folderGroup, 'Objectives folder', 'Folder for Objective notes',
 			PATH_DEFAULTS.objectivesFolder,
 			() => this.plugin.settings.objectivesFolder,
 			async (v) => { this.plugin.settings.objectivesFolder = v; await this.plugin.saveSettings(); },
 		);
 
-		addPathField(folderGroup, 'Key results folder', 'Folder for key result notes',
+		addPathField(folderGroup, 'Key Results folder', 'Folder for Key Result notes',
 			PATH_DEFAULTS.keyResultsFolder,
 			() => this.plugin.settings.keyResultsFolder,
 			async (v) => { this.plugin.settings.keyResultsFolder = v; await this.plugin.saveSettings(); },
 		);
 
-		addPathField(folderGroup, 'Projects folder', 'Folder for project notes',
+		addPathField(folderGroup, 'Projects folder', 'Folder for Project notes',
 			PATH_DEFAULTS.projectsFolder,
 			() => this.plugin.settings.projectsFolder,
 			async (v) => { this.plugin.settings.projectsFolder = v; await this.plugin.saveSettings(); },
 		);
 
 		addPathField(folderGroup, 'Inbox file',
-			'Path to the inbox note where tasks are appended when no project is selected. Created automatically if it does not exist.',
+			'Path to the inbox note where tasks are appended when no Project is selected. Created automatically if it does not exist.',
 			PATH_DEFAULTS.inboxFile,
 			() => this.plugin.settings.inboxFile,
 			async (v) => { this.plugin.settings.inboxFile = v; await this.plugin.saveSettings(); },
@@ -498,31 +498,31 @@ export class LifeUISettingTab extends PluginSettingTab {
 		// Template Paths Group
 		const templateGroup = createSettingsGroup(containerEl, 'Template Paths');
 
-		addPathField(templateGroup, 'Goals template', 'Optional template file for goals notes',
+		addPathField(templateGroup, 'Goals template', 'Optional template file for Goals notes',
 			PATH_DEFAULTS.goalsTemplate,
 			() => this.plugin.settings.goalsTemplate,
 			async (v) => { this.plugin.settings.goalsTemplate = v; await this.plugin.saveSettings(); },
 		);
 
-		addPathField(templateGroup, 'Area template', 'Optional template file for area notes',
+		addPathField(templateGroup, 'Area template', 'Optional template file for Area notes',
 			PATH_DEFAULTS.areaTemplate,
 			() => this.plugin.settings.areaTemplate,
 			async (v) => { this.plugin.settings.areaTemplate = v; await this.plugin.saveSettings(); },
 		);
 
-		addPathField(templateGroup, 'Objective template', 'Optional template file for objective notes',
+		addPathField(templateGroup, 'Objective template', 'Optional template file for Objective notes',
 			PATH_DEFAULTS.objectiveTemplate,
 			() => this.plugin.settings.objectiveTemplate,
 			async (v) => { this.plugin.settings.objectiveTemplate = v; await this.plugin.saveSettings(); },
 		);
 
-		addPathField(templateGroup, 'Key result template', 'Optional template file for key result notes',
+		addPathField(templateGroup, 'Key Result template', 'Optional template file for Key Result notes',
 			PATH_DEFAULTS.keyResultTemplate,
 			() => this.plugin.settings.keyResultTemplate,
 			async (v) => { this.plugin.settings.keyResultTemplate = v; await this.plugin.saveSettings(); },
 		);
 
-		addPathField(templateGroup, 'Project template', 'Optional template file for project notes',
+		addPathField(templateGroup, 'Project template', 'Optional template file for Project notes',
 			PATH_DEFAULTS.projectTemplate,
 			() => this.plugin.settings.projectTemplate,
 			async (v) => { this.plugin.settings.projectTemplate = v; await this.plugin.saveSettings(); },

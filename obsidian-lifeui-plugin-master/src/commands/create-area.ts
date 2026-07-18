@@ -12,6 +12,8 @@ import {
 	openNote,
 } from './note-creation';
 
+const REQUIRED_DESCRIPTION = '(Required)';
+
 interface AreaData {
 	name: string;
 	linkedObjectives: TFile[];
@@ -26,7 +28,7 @@ export function createAreaCommand(plugin: LifeUIPlugin): void {
 			render: (container, data, updateData) => {
 				new Setting(container)
 					.setName('Name*')
-				.setDesc('Required')
+				.setDesc(REQUIRED_DESCRIPTION)
 				.addText((text) => {
 						text.setValue(data.name).onChange((value) => updateData({ name: value }));
 						text.inputEl.focus();

@@ -14,6 +14,9 @@ import {
 	openNote,
 } from './note-creation';
 
+const REQUIRED_DESCRIPTION = '(Required)';
+const PROJECT_SUBTITLE_DESCRIPTION = 'How does this Project get accomplished?';
+
 interface ProjectData {
 	name: string;
 	subtitle: string;
@@ -42,7 +45,7 @@ export function createProjectCommand(plugin: LifeUIPlugin, initialKeyResult?: TF
 			render: (container, data, updateData) => {
 				new Setting(container)
 					.setName('Name*')
-					.setDesc('Required')
+					.setDesc(REQUIRED_DESCRIPTION)
 					.addText((text) => {
 						text.setValue(data.name).onChange((value) => updateData({ name: value }));
 						text.inputEl.focus();
@@ -57,7 +60,7 @@ export function createProjectCommand(plugin: LifeUIPlugin, initialKeyResult?: TF
 			render: (container, data, updateData) => {
 				new Setting(container)
 					.setName('Subtitle')
-					.setDesc('How this project will be accomplished')
+					.setDesc(PROJECT_SUBTITLE_DESCRIPTION)
 					.addText((text) => {
 						text.setValue(data.subtitle).onChange((value) => updateData({ subtitle: value }));
 						text.inputEl.focus();

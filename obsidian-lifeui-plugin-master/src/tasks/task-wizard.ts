@@ -24,6 +24,11 @@ import {
 	type TaskWizardData,
 } from './task-utils';
 import { renderDependencyPicker } from './dependency-picker';
+import { markPendingNewTask } from '../board/board-block';
+
+const PARENT_PROJECT_LABEL = 'Parent Project';
+const SEARCH_PROJECTS_PLACEHOLDER = 'Search Projects';
+const REQUIRED_DESCRIPTION = '(Required)';
 
 const PRIORITY_OPTIONS: Array<{ value: TaskWizardData['priority']; label: string }> = [
 	{ value: 'lowest', label: 'Lowest ⏬' },
@@ -48,13 +53,13 @@ function renderNlpDateInput(
 ): HTMLInputElement {
 	const wrapper = container.createDiv({ cls: 'lifeui-nlp-date-field' });
 	const row = wrapper.createDiv({ cls: 'lifeui-nlp-date-row' });
-	row.createSpan({ cls: 'lifeui-nlp-date-icon', text: icon });
 	const input = row.createEl('input');
 	input.type = 'text';
 	input.placeholder = label;
 	input.value = value;
 	input.className = 'lifeui-nlp-date-input';
 
+	row.createSpan({ cls: 'lifeui-nlp-date-icon', text: icon });
 	const calendar = row.createEl('input');
 	calendar.type = 'date';
 	calendar.className = 'lifeui-nlp-date-calendar';
@@ -194,6 +199,10 @@ export async function getOrCreateInboxFile(plugin: LifeUIPlugin): Promise<TFile>
 	const path = plugin.resolvePath('inboxFile');
 	const existing = plugin.app.vault.getAbstractFileByPath(path);
 	if (existing instanceof TFile) return existing;
+	const folderPath = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+	if (folderPath && !plugin.app.vault.getAbstractFileByPath(folderPath)) {
+		await plugin.app.vault.createFolder(folderPath);
+	}
 	return await plugin.app.vault.create(path, '# Inbox\n');
 }
 
@@ -225,10 +234,10 @@ export async function openNewTaskWizard(plugin: LifeUIPlugin, hostFile: TFile, c
 			required: false,
 			hasInput: () => false,
 			render: (container, data, updateData, wizard) => {
-				container.createEl('label', { cls: 'lifeui-wizard-step-label', text: 'Parent project' });
+				container.createEl('label', { cls: 'lifeui-wizard-step-label', text: PARENT_PROJECT_LABEL });
 				const input = container.createEl('input');
 				input.type = 'text';
-				input.placeholder = 'Search projects';
+				input.placeholder = SEARCH_PROJECTS_PLACEHOLDER;
 				input.className = 'lifeui-project-search-input';
 				const resultsEl = container.createDiv({ cls: 'lifeui-project-search-results' });
 				const selectedEl = container.createDiv({ cls: 'lifeui-project-selected' });
@@ -281,13 +290,14 @@ export async function openNewTaskWizard(plugin: LifeUIPlugin, hostFile: TFile, c
 			required: true,
 			hasInput: (data) => data.description.trim().length > 0,
 			render: (container, data, updateData) => {
-				new Setting(container)
+				const setting = new Setting(container)
 					.setName('Description*')
-					.setDesc('What needs to be done')
+					.setDesc(REQUIRED_DESCRIPTION)
 					.addText((text) => {
 						text.setValue(data.description).onChange((value) => updateData({ description: value }));
 						text.inputEl.focus();
 					});
+				setting.descEl.createDiv({ text: 'What needs to be done?' });
 			},
 			validate: (data) => (data.description.trim() ? null : 'Description is required.'),
 		},
@@ -300,9 +310,6 @@ export async function openNewTaskWizard(plugin: LifeUIPlugin, hostFile: TFile, c
 				renderEffortPicker(container, data.effortTag, (value) => updateData({ effortTag: value }));
 				container.createEl('label', { cls: 'lifeui-wizard-step-label', text: 'Estimate' });
 				renderEstimatePicker(container, data.estimateTag, (value) => updateData({ estimateTag: value }));
-				if (!(data.effortTag && data.estimateTag)) {
-					container.createDiv({ cls: 'lifeui-wizard-hint', text: 'Both Effort and Estimate are needed for the task to be considered processed.' });
-				}
 			},
 		},
 		{
@@ -417,6 +424,8 @@ export async function openNewTaskWizard(plugin: LifeUIPlugin, hostFile: TFile, c
 			body = '';
 		}
 		const newBody = body.length > 0 ? `${body}\n${line}` : line;
+		const newLineNumber = newBody.split('\n').length - 1;
+		markPendingNewTask(target.path, newLineNumber);
 		await plugin.app.vault.modify(target, newBody);
 		new Notice(`Task added to ${target.basename}.`);
 	}, 'lifeui-task-wizard-modal').open();
